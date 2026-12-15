@@ -38,7 +38,12 @@ mkdir -p "$B/tf-a" "$B/u-boot"
 tar -C "$B/tf-a" --strip-components=1 -xzf "$WORK/dl/tf-a-$TFA_COMMIT.tar.gz"
 tar -C "$B/u-boot" --strip-components=1 -xzf "$WORK/dl/u-boot-$UBOOT_VERSION.tar.gz"
 
-make -s -C "$B/tf-a" -j"$(nproc)" PLAT=rk3568 DEBUG=0 \
+# Buildroot's gcc is a wrapper that makes everything position independent, which
+# TF-A can't tell. BL31 then starts with segments that aren't its own, and U-Boot
+# packs itself to start without it. So the compiler behind the wrapper, if there
+TFA_CC=${CROSS_COMPILE}gcc
+[ ! -x "$TFA_CC.br_real" ] || TFA_CC=$TFA_CC.br_real
+make -s -C "$B/tf-a" -j"$(nproc)" PLAT=rk3568 DEBUG=0 CC="$TFA_CC" \
 	BUILD_STRING=5103554 BUILD_MESSAGE_TIMESTAMP='"23:30:00, Oct 15 2026"' bl31
 
 cd "$B/u-boot"
@@ -46,6 +51,13 @@ for p in "$BOARD"/u-boot/patches/*.patch; do patch -p1 -s --batch < "$p"; done
 make -s anbernic-rgxx3-rk3566_defconfig
 make -s -j"$(nproc)" BL31="$B/tf-a/build/rk3568/release/bl31/bl31.elf" \
 	ROCKCHIP_TPL="$WORK/dl/$(basename $DDR)"
+
+# BL31 has to be what SPL starts, in every configuration: without it U-Boot
+# still runs, at EL3, and the kernel hangs at its first instruction
+its=$(scripts/dtc/dtc -q -I dtb -O dts u-boot.itb)
+if echo "$its" | grep -q 'firmware = "u-boot"' || ! echo "$its" | grep -q 'firmware = "atf-1"'; then
+	echo "the boot loader doesn't start TF-A" >&2; exit 1
+fi
 
 # It has to end before the boot partition, at 16 MiB
 OUT=$BOARD/bootloader/u-boot-rk3566.bin
