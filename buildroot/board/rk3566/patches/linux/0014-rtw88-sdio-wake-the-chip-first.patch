@@ -1,0 +1,45 @@
+Subject: [PATCH] wifi: rtw88: sdio: wake the chip before its version is read
+
+The RTL8821CS of the RG353VS and RG ARC-D comes up suspended. The first
+register read, the chip's version, then timed out ("sdio read32 failed (0xf0):
+-110"), and the driver went on with version 0.
+
+---
+--- a/drivers/net/wireless/realtek/rtw88/sdio.c
++++ b/drivers/net/wireless/realtek/rtw88/sdio.c
+@@ -1316,6 +1316,27 @@
+ 		ieee80211_purge_tx_queue(rtwdev->hw, &rtwsdio->tx_queue[i]);
+ }
+ 
++/* The chip comes up suspended, and its registers don't answer until it is told
++ * to resume. rtw_mac_pre_system_cfg() does that, but only after
++ * rtw_chip_parameter_setup() has read the chip's version, which then fails and
++ * leaves it 0.
++ */
++static void rtw_sdio_wake(struct rtw_dev *rtwdev)
++{
++	unsigned int retry;
++
++	rtw_write8_clr(rtwdev, REG_SDIO_HSUS_CTRL, BIT_HCI_SUS_REQ);
++
++	for (retry = 0; retry < RTW_PWR_POLLING_CNT; retry++) {
++		if (rtw_read8(rtwdev, REG_SDIO_HSUS_CTRL) & BIT_HCI_RESUME_RDY)
++			return;
++
++		usleep_range(10, 50);
++	}
++
++	rtw_warn(rtwdev, "the chip didn't resume\n");
++}
++
+ int rtw_sdio_probe(struct sdio_func *sdio_func,
+ 		   const struct sdio_device_id *id)
+ {
+@@ -1353,6 +1374,7 @@
+ 	}
+ 
+ 	rtw_sdio_init(rtwdev);
++	rtw_sdio_wake(rtwdev);
+ 
+ 	ret = rtw_sdio_init_tx(rtwdev);
+ 	if (ret) {
