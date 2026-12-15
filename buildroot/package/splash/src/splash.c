@@ -114,8 +114,13 @@ static void frame_decode(unsigned n, uint32_t *out, uint32_t pitch_px)
 			/* The frames are a quarter turn counter-clockwise */
 			if (upright)
 				out[x * pitch_px + (frame_h - 1 - y)] = color;
+#ifdef PANEL_PLAIN
+			else	/* the RG ARC-D's panel is turned the other way */
+				out[(frame_h - 1 - y) * pitch_px + (frame_w - 1 - x)] = color;
+#else
 			else
 				out[y * pitch_px + x] = color;
+#endif
 			if (++x == frame_w) { x = 0; y++; }
 		}
 	}
@@ -214,6 +219,28 @@ static void gamma_set(int fd, uint32_t crtc)
 }
 #endif
 
+/*
+ * The controller that drives this connector: the one it is on already, for the
+ * kernel's console, or else the first that can reach it. Not simply the first
+ * there is: the RK3566 has one for HDMI ahead of the panel's, and a mode-set on
+ * that one is refused.
+ */
+static uint32_t crtc_for(int fd, drmModeRes *res, drmModeConnector *conn)
+{
+	uint32_t crtc = 0;
+
+	for (int i = 0; i < conn->count_encoders && !crtc; i++) {
+		drmModeEncoder *enc = drmModeGetEncoder(fd, conn->encoders[i]);
+
+		if (!enc) continue;
+		if (enc->encoder_id == conn->encoder_id) crtc = enc->crtc_id;
+		for (int c = 0; c < res->count_crtcs && !crtc; c++)
+			if (enc->possible_crtcs & (1u << c)) crtc = res->crtcs[c];
+		drmModeFreeEncoder(enc);
+	}
+	return crtc ? crtc : res->crtcs[0];
+}
+
 static void flip_done(int fd, unsigned seq, unsigned sec, unsigned usec, void *data)
 {
 	(void)fd; (void)seq; (void)sec; (void)usec;
@@ -286,7 +313,7 @@ int main(void)
 		return 1;
 	}
 	drmModeModeInfo mode = conn->modes[0];
-	uint32_t crtc = res->crtcs[0];
+	uint32_t crtc = crtc_for(fd, res, conn);
 
 	/* The frames, or the plain boot color if they are missing or do not fit
 	 * the panel: a picture either way. */
