@@ -1,0 +1,8 @@
+config BR2_PACKAGE_YABANJIN
+	bool "yabanjin"
+	depends on BR2_aarch64
+	help
+	  The Sega Saturn core TortOS has on the RG353VS and RG ARC-D,
+	  software rendered, with an SH-2 recompiler for ARM64.
+
+	  https://github.com/PitiBatou/yabanjin
