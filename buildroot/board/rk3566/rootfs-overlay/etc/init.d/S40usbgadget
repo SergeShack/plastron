@@ -14,6 +14,27 @@
 # TortOS's Down To The Wire shows this one.
 GADGET=/sys/kernel/config/usb_gadget/px2
 
+# Whether a computer or charger is on the cable, as the USB PHY tells it
+plugged() {
+	grep -qs '^USB=1' /sys/class/extcon/*/state
+}
+
+# The RK3566's PHY has no power while nothing is plugged in, and a gadget bound
+# then never starts ("failed to enable ep0out"), nor later when a cable comes.
+# So it is bound again each time one does
+watch() {
+	was=0
+	while sleep 1; do
+		if plugged; then now=1; else now=0; fi
+		if [ $now = 1 ] && [ $was = 0 ]; then
+			echo "" > "$GADGET/UDC"
+			ls /sys/class/udc | head -n1 > "$GADGET/UDC"
+			ip link set usb0 up
+		fi
+		was=$now
+	done
+}
+
 case "$1" in
 start)
 	# The port's role switch starts out as host. Make it a device, so the
@@ -56,8 +77,14 @@ start)
 	ip link set usb0 up
 	ip addr add 10.42.0.1/24 dev usb0
 	udhcpd /etc/udhcpd.conf
+	"$0" watch < /dev/null > /dev/null 2>&1 &
+	echo $! > /var/run/usbgadget.pid
+	;;
+watch)
+	watch
 	;;
 stop)
+	kill "$(cat /var/run/usbgadget.pid)" 2>/dev/null
 	killall udhcpd 2>/dev/null
 	echo "" > "$GADGET/UDC"
 	;;

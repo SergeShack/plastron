@@ -24,6 +24,16 @@ if test -e ${devtype} ${devnum}:${distro_bootpart} /loader.bin; then
 	while true; do sleep 10; done
 fi
 
+# The same for the root file system, as rootfs.bin, 32 MiB, to
+# partition 2 at 80 MiB
+if test -e ${devtype} ${devnum}:${distro_bootpart} /rootfs.bin; then
+	if load ${devtype} ${devnum}:${distro_bootpart} 0x06000000 /rootfs.bin && mmc dev ${devnum} && mmc write 0x06000000 0x28000 0x10000 && mmc read 0x10000000 0x28000 0x10000 && cmp.b 0x06000000 0x10000000 0x2000000 && fatrm ${devtype} ${devnum}:${distro_bootpart} /rootfs.bin; then
+		reset
+	fi
+	mw.l 0xfdd60004 0x00e000c0
+	while true; do sleep 10; done
+fi
+
 # Which boot of this card this is. Each tries something else (U-Boot's patch 4):
 #   1 as it is   2 jumps with what was read before the caches went off
 #   3 and later: that, and the kernel in another part of RAM
