@@ -14,10 +14,17 @@
 # The LEDs are GPIO0 C5 (green), C6 (amber), C7 (red)
 mw.l 0xfdd60004 0x00e00080
 
-# Which boot of this card this is, up to the third
+# Which boot of this card this is. Each tries something else (patch 3 of U-Boot):
+#   1 as it is   2 without the RNG   3 without stopping U-Boot's devices
+#   4 and later: without either
 setenv n 1
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env1.txt; then setenv n 2; fi
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env2.txt; then setenv n 3; fi
+setenv skip_rng 0
+setenv skip_remove 0
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env1.txt; then setenv n 2; setenv skip_rng 1; fi
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env2.txt; then setenv n 3; setenv skip_rng 0; setenv skip_remove 1; fi
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env3.txt; then setenv n 4; setenv skip_rng 1; setenv skip_remove 1; fi
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env4.txt; then setenv n 5; fi
+fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x001f0000 mark${n}.bin 0x40
 # What RAM kept from the boot before, if the reset button or a panic ended it:
 # this script's mark, the early log, ramoops
 setenv ram_kept no
@@ -30,6 +37,7 @@ fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x06000000 env${n}.txt ${filesi
 mw.l 0x001e0000 0
 mw.l 0x00110000 0
 mw.l 0x001f0000 0x4b52414d
+mw.l 0x001f0010 0
 
 setenv bootargs "root=PARTUUID=35660001-02 rootfstype=squashfs ro rootwait earlycon=ramlog,mmio,0x1e0000 keep_bootcon console=ttyS2,1500000 console=tty0 panic=5 ignore_loglevel log_buf_len=1M initcall_debug"
 load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /Image

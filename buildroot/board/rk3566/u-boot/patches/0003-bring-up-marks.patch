@@ -1,0 +1,182 @@
+Subject: [PATCH] bring-up: mark each step of booti in RAM
+
+Not for a release. board/rk3566/boot.cmd saves the mark to the card, and
+skip_rng=1 and skip_remove=1 leave out what they say.
+
+--- /dev/null
++++ b/include/bringup.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++#ifndef _BRINGUP_H
++#define _BRINGUP_H
++#include <cpu_func.h>
++
++/*
++ * Bring-up only: the last step reached, in RAM at 0x1f0010, where the boot
++ * script of the next boot finds it. Flushed, as a hang leaves caches behind.
++ */
++#ifndef BRINGUP_MARK
++#define BRINGUP_MARK 0x1f0010UL
++#endif
++#define bringup_mark(n) do { \
++	*(volatile unsigned int *)BRINGUP_MARK = (n); \
++	flush_dcache_range(BRINGUP_MARK & ~63UL, (BRINGUP_MARK & ~63UL) + 64); \
++} while (0)
++#endif
+--- a/cmd/booti.c
++++ b/cmd/booti.c
+@@ -20,6 +20,8 @@
+ /*
+  * Image booting support
+  */
++#include <bringup.h>
++
+ static int booti_start(struct bootm_info *bmi)
+ {
+ 	struct bootm_headers *images = bmi->images;
+@@ -74,6 +76,7 @@
+ 	}
+ 	unmap_sysmem((void *)ld);
+ 
++	bringup_mark(1);
+ 	ret = booti_setup(ld, &relocated_addr, &image_size, false);
+ 	if (ret)
+ 		return 1;
+@@ -102,6 +105,7 @@
+ 	 * Handle the BOOTM_STATE_FINDOTHER state ourselves as we do not
+ 	 * have a header that provide this informaiton.
+ 	 */
++	bringup_mark(2);
+ 	if (bootm_find_images(image_load_addr, bmi->conf_ramdisk, bmi->conf_fdt,
+ 			      relocated_addr, image_size))
+ 		return 1;
+@@ -136,7 +140,9 @@
+ 	 * We are doing the BOOTM_STATE_LOADOS state ourselves, so must
+ 	 * disable interrupts ourselves
+ 	 */
++	bringup_mark(3);
+ 	bootm_disable_interrupts();
++	bringup_mark(4);
+ 
+ 	images.os.os = IH_OS_LINUX;
+ 	if (IS_ENABLED(CONFIG_RISCV_SMODE))
+--- a/boot/image-fdt.c
++++ b/boot/image-fdt.c
+@@ -583,6 +583,8 @@
+ 	return 0;
+ }
+ 
++#include <bringup.h>
++
+ int image_setup_libfdt(struct bootm_headers *images, void *blob, bool lmb)
+ {
+ 	ulong *initrd_start = &images->initrd_start;
+@@ -609,10 +611,12 @@
+ 		printf("ERROR: root node setup failed\n");
+ 		goto err;
+ 	}
++	bringup_mark(10);
+ 	if (fdt_chosen(blob) < 0) {
+ 		printf("ERROR: /chosen node create failed\n");
+ 		goto err;
+ 	}
++	bringup_mark(11);
+ 	if (arch_fixup_fdt(blob) < 0) {
+ 		printf("ERROR: arch-specific fdt fixup failed\n");
+ 		goto err;
+@@ -631,6 +635,7 @@
+ 					images->fit_uname_cfg,
+ 					strlen(images->fit_uname_cfg) + 1, 1);
+ 
++	bringup_mark(12);
+ 	/* Update ethernet nodes */
+ 	fdt_fixup_ethernet(blob);
+ #if IS_ENABLED(CONFIG_CMD_PSTORE)
+@@ -645,6 +650,7 @@
+ 	}
+ 
+ 	if (IS_ENABLED(CONFIG_OF_BOARD_SETUP) && !skip_board_fixup) {
++		bringup_mark(13);
+ 		fdt_ret = ft_board_setup(blob, gd->bd);
+ 		if (fdt_ret) {
+ 			printf("ERROR: board-specific fdt fixup failed: %s\n",
+@@ -661,6 +667,7 @@
+ 		}
+ 	}
+ 
++	bringup_mark(14);
+ 	if (fdt_initrd(blob, *initrd_start, *initrd_end))
+ 		goto err;
+ 
+@@ -689,6 +696,7 @@
+ 		}
+ 	}
+ 
++	bringup_mark(15);
+ 	/* Delete the old LMB reservation */
+ 	if (CONFIG_IS_ENABLED(LMB) && lmb)
+ 		lmb_free(map_to_sysmem(blob), fdt_totalsize(blob), LMB_NONE);
+--- a/boot/fdt_support.c
++++ b/boot/fdt_support.c
+@@ -351,12 +351,13 @@
+ 	 * CONFIG_MEASURED_BOOT enabled: as dt modifications break measured boot
+ 	 * CONFIG_ARMV8_SEC_FIRMWARE_SUPPORT enabled: as that implementation does not use dm yet
+ 	 */
+-	if (IS_ENABLED(CONFIG_DM_RNG) &&
++	if (env_get_yesno("skip_rng") != 1 && IS_ENABLED(CONFIG_DM_RNG) &&
+ 	    !IS_ENABLED(CONFIG_MEASURED_BOOT) &&
+ 	    !IS_ENABLED(CONFIG_ARMV8_SEC_FIRMWARE_SUPPORT))
+ 		fdt_kaslrseed(fdt, false);
+ 
+-	if (IS_ENABLED(CONFIG_BOARD_RNG_SEED) && !board_rng_seed(&buf)) {
++	if (env_get_yesno("skip_rng") != 1 &&
++	    IS_ENABLED(CONFIG_BOARD_RNG_SEED) && !board_rng_seed(&buf)) {
+ 		err = fdt_setprop(fdt, nodeoffset, "rng-seed",
+ 				  abuf_data(&buf), abuf_size(&buf));
+ 		abuf_uninit(&buf);
+--- a/arch/arm/lib/bootm.c
++++ b/arch/arm/lib/bootm.c
+@@ -46,6 +46,9 @@
+ {
+ }
+ 
++#include <bringup.h>
++#include <env.h>
++
+ /**
+  * announce_and_cleanup() - Print message and prepare for kernel boot
+  *
+@@ -53,6 +56,7 @@
+  */
+ static void announce_and_cleanup(int fake)
+ {
++	bringup_mark(20);
+ 	bootstage_mark_name(BOOTSTAGE_ID_BOOTM_HANDOFF, "start_kernel");
+ #ifdef CONFIG_BOOTSTAGE_FDT
+ 	bootstage_fdt_add_report();
+@@ -73,9 +77,13 @@
+ 	 * dm_remove_devices_active() ensures that vital devices are removed in
+ 	 * a second round.
+ 	 */
+-	dm_remove_devices_active();
++	bringup_mark(21);
++	if (env_get_yesno("skip_remove") != 1)
++		dm_remove_devices_active();
++	bringup_mark(22);
+ 
+ 	cleanup_before_linux();
++	*(volatile unsigned int *)BRINGUP_MARK = 23;
+ }
+ 
+ static void setup_start_tag (struct bd_info *bd)
+@@ -310,8 +318,10 @@
+ 		armv8_setup_psci();
+ #endif
+ 		do_nonsec_virt_switch();
++		*(volatile unsigned int *)BRINGUP_MARK = 24;
+ 
+ 		update_os_arch_secondary_cores(images->os.arch);
++		*(volatile unsigned int *)BRINGUP_MARK = 25;
+ 
+ #ifdef CONFIG_ARMV8_SWITCH_TO_EL1
+ 		armv8_switch_to_el2((u64)images->ft_addr, 0, 0, 0,
