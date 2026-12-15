@@ -30,7 +30,7 @@ env -i HOME="$HOME" USER="$(id -un)" TERM="${TERM:-dumb}" LANG=C.UTF-8 \
 	PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
 	TZ=UTC0 KBUILD_BUILD_USER=plastron KBUILD_BUILD_HOST=plastron \
 	FLAVOR="$FLAVOR" PLASTRON_SRC="$PLASTRON_SRC" PLASTRON_WORK="$WORK" \
-	PLASTRON_TORTOS="$TORTOS" \
+	PLASTRON_TORTOS="$TORTOS" PLASTRON_CCACHE="${PLASTRON_CCACHE-$WORK/ccache}" \
 	PLASTRON_DIATOM="${PLASTRON_DIATOM:-$TOP/diatom}" \
 	PLASTRON_VENDOR="${PLASTRON_VENDOR:-$TORTOS/vendor}" \
 	PLASTRON_SS_ENV="${PLASTRON_SS_ENV:-$TORTOS/.screenscraper.env}" \

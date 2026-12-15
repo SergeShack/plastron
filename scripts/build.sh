@@ -45,4 +45,10 @@ if [ -n "$FRAGMENTS" ]; then
 		"$OUTPUT/.config" $FRAGMENTS >/dev/null
 	make -C "$OUTPUT" olddefconfig >/dev/null
 fi
+# A compiler cache kept outside the output folders, so one built from nothing
+# finds most of it compiled (scripts/native.sh). Not in a release unless asked
+if [ -n "${PLASTRON_CCACHE:-}" ]; then
+	printf 'BR2_CCACHE=y\nBR2_CCACHE_DIR="%s"\n' "$PLASTRON_CCACHE" >> "$OUTPUT/.config"
+	make -C "$OUTPUT" olddefconfig >/dev/null
+fi
 make -C "$OUTPUT" "$@"
