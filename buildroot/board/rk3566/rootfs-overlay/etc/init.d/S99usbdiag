@@ -1,0 +1,106 @@
+#!/bin/sh
+# Bring-up only: the USB network didn't start on the first device, so this tries
+# one way after another until a computer answers, and leaves what each did in
+# usbdiag.txt on the boot partition. It says how it goes on the panel.
+#
+# Also Wi-Fi, for a way in without USB: if the boot partition has a wifi.conf
+# (wpa_supplicant's format), it joins that network.
+[ "$1" = start ] || exit 0
+
+DEV=fcc00000.usb
+DRV=/sys/bus/platform/drivers/dwc3
+G=/sys/kernel/config/usb_gadget/px2
+LOG=/tmp/usbdiag.txt
+
+say() { echo "$*" >> $LOG; echo "$*" > /dev/tty0; }
+
+boot_mount() {
+	root=$(readlink -f /sys/dev/block/$(mountpoint -d /))
+	mkdir -p /tmp/bootfs
+	mount -t vfat "/dev/$(basename "${root%p2}p1")" /tmp/bootfs
+}
+
+save() {
+	boot_mount || return
+	cp $LOG /tmp/bootfs/usbdiag.txt
+	dmesg > /tmp/bootfs/dmesg2.txt
+	umount /tmp/bootfs
+}
+
+snap() {
+	{
+		echo "--- $1, $(cut -d' ' -f1 /proc/uptime) s"
+		grep -H . /sys/class/extcon/*/state /sys/class/udc/*/state /sys/class/udc/*/current_speed \
+			/sys/class/net/usb0/carrier /sys/bus/platform/devices/$DEV/power/runtime_status 2>&1
+		for a in 0xfdca0000 0xfdca0004 0xfdca0008 0xfdca0080 0xfdca0084 0xfdca00c0 0xfdc50100 0xfdc50104 0xfdc50108; do
+			echo "$a $(devmem $a 32 2>&1)"
+		done
+		cat /sys/kernel/debug/usb/$DEV/regdump 2>&1 | grep -E '^(GCTL|GSTS|GUCTL|GUSB2|GUSB3|GSNPSID|DCFG|DCTL|DSTS|DEVTEN|DALEPENA)'
+		grep -iE 'usb|pipe' /sys/kernel/debug/clk/clk_summary 2>&1
+	} >> $LOG
+}
+
+up() { # a computer took the device
+	for _ in 1 2 3 4 5 6 7 8; do
+		[ "$(cat /sys/class/udc/*/state 2>/dev/null)" = configured ] && return 0
+		sleep 1
+	done
+	return 1
+}
+
+bind() {
+	echo "" > $G/UDC 2>/dev/null
+	sleep 1
+	echo $DEV > $G/UDC 2>> $LOG
+	ip link set usb0 up
+}
+
+rebind_driver() {
+	echo "" > $G/UDC 2>/dev/null
+	echo $DEV > $DRV/unbind
+	sleep 1
+	echo $DEV > $DRV/bind
+	echo on > /sys/bus/platform/devices/$DEV/power/control
+	sleep 1
+	echo $DEV > $G/UDC 2>> $LOG
+	ip link set usb0 up
+}
+
+wifi() {
+	boot_mount || return
+	[ ! -f /tmp/bootfs/wifi.conf ] || cp /tmp/bootfs/wifi.conf /tmp/wifi.conf
+	umount /tmp/bootfs
+	[ -f /tmp/wifi.conf ] || return
+	ip link set wlan0 up
+	wpa_supplicant -B -i wlan0 -D nl80211 -c /tmp/wifi.conf > /tmp/wpa.log 2>&1
+	udhcpc -i wlan0 -t 20 -n > /tmp/udhcpc.log 2>&1
+	say "Wi-Fi: $(ip -4 addr show wlan0 | grep inet || echo no address)"
+}
+
+run() {
+	kill "$(cat /var/run/usbgadget.pid)" 2>/dev/null
+	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+	wifi
+	way=0
+	for what in "as it started" "bound again" "bound again later" "driver started again" "PHY kept awake" "PHY kept awake, driver started again"; do
+		case $way in
+		1) bind ;;
+		2) sleep 10; bind ;;
+		3) rebind_driver ;;
+		4) devmem 0xfdca0000 32 0x01ff01d2; bind ;;
+		5) rebind_driver; devmem 0xfdca0000 32 0x01ff01d2; bind ;;
+		esac
+		if up; then
+			snap "$way: $what: WORKS"
+			say "USB: works ($way: $what)"
+			save
+			return
+		fi
+		snap "$way: $what: no"
+		say "USB: no computer yet ($way: $what)"
+		way=$((way + 1))
+	done
+	save
+	say "USB: none of them worked. The logs are on the card"
+}
+run < /dev/null > /dev/null 2>&1 &

@@ -57,7 +57,7 @@ mw.l 0x00110000 0
 mw.l 0x001f0000 0x4b52414d
 mw.l 0x001f0010 0
 
-setenv bootargs "root=PARTUUID=35660001-02 rootfstype=squashfs ro rootwait earlycon=ramlog,mmio,0x1e0000 keep_bootcon console=ttyS2,1500000 console=tty0 panic=5 ignore_loglevel log_buf_len=1M initcall_debug"
+setenv bootargs "root=PARTUUID=35660001-02 rootfstype=squashfs ro rootwait earlycon=ramlog,mmio,0x1e0000 keep_bootcon console=ttyS2,1500000 console=tty0 panic=5 ignore_loglevel log_buf_len=1M phy_rockchip_inno_usb2.dyndbg=+p"
 load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /Image
 load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${fdtfile}
 mw.l 0xfdd60004 0x00e00000
