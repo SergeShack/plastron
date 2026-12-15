@@ -5,7 +5,7 @@
 ################################################################################
 
 TORTOS_VERSION = local
-TORTOS_SITE = /tortos
+TORTOS_SITE = $(or $(PLASTRON_TORTOS),/tortos)
 TORTOS_SITE_METHOD = local
 # diatom too: its binary goes on the card with TortOS's (see the install)
 TORTOS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg sqlite alsa-lib zlib diatom
@@ -42,7 +42,7 @@ TORTOS_DEVICE = $(if $(BR2_PACKAGE_PVR_GE8300),brick,pixel2)
 #
 # The ScreenScraper pair comes from the file the Makefile mounts, read here
 # in the shell so neither value is written into a command line make prints.
-TORTOS_SS_ENV = /tortos-ss.env
+TORTOS_SS_ENV = $(or $(PLASTRON_SS_ENV),/tortos-ss.env)
 #
 # The version is TortOS's own, from its Makefile's VERSION line: cross.mk
 # alone says 0.0, and the Pixel's About page did until 2026-10-03.
@@ -54,7 +54,7 @@ define TORTOS_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) -f mk/cross.mk \
 		CC="$(TARGET_CC)" SYSROOT="$(STAGING_DIR)" DEVICE=$(TORTOS_DEVICE) \
 		BUILD=$(TORTOS_BUILD_DIR) VERSION="$(TORTOS_VERSION_NUMBER)" \
-		XZ_DIR=/tortos-vendor/xz-embedded \
+		XZ_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor)/xz-embedded \
 		$(TORTOS_BUILD_DIR)/tortos.elf $(TORTOS_BUILD_DIR)/muse \
 		$(TORTOS_BUILD_DIR)/tortos-update $(TORTOS_EXTRA)
 endef
@@ -82,7 +82,7 @@ define TORTOS_INSTALL_TARGET_CMDS
 		MUSE_ELF=$(@D)/$(TORTOS_BUILD_DIR)/muse \
 		BTPLAYER_ELF=$(@D)/$(TORTOS_BUILD_DIR)/btplayer \
 		DIATOM_ELF=$(DIATOM_DIR)/build/brick/diatom \
-		VENDOR_DIR=/tortos-vendor \
+		VENDOR_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor) \
 		sh $(@D)/mk/payload.sh
 endef
 else
@@ -91,7 +91,7 @@ define TORTOS_INSTALL_TARGET_CMDS
 		TORTOS_ELF=$(@D)/$(TORTOS_BUILD_DIR)/tortos.elf \
 		MUSE_ELF=$(@D)/$(TORTOS_BUILD_DIR)/muse \
 		DIATOM_ELF=$(DIATOM_DIR)/build/pixel2/diatom \
-		VENDOR_DIR=/tortos-vendor \
+		VENDOR_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor) \
 		sh $(@D)/mk/payload.sh
 endef
 endif

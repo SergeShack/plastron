@@ -5,7 +5,7 @@
 ################################################################################
 
 DIATOM_VERSION = local
-DIATOM_SITE = /diatom
+DIATOM_SITE = $(or $(PLASTRON_DIATOM),/diatom)
 DIATOM_SITE_METHOD = local
 # The Brick's system is the one with the Brick's GPU libraries
 DIATOM_PORT = $(if $(BR2_PACKAGE_PVR_GE8300),brick,pixel2)

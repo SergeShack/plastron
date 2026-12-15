@@ -47,7 +47,7 @@ if [ -d "$SEED_CARD" ]; then
 	mkdir -p "$L"
 	cp "$BR2_EXTERNAL_PX2_PATH/../THIRD-PARTY.md" "$L/plastron.md"
 	cp "$BR2_EXTERNAL_PX2_PATH/board/px2/third-party-packages.md" "$L/plastron-packages.md"
-	[ -f /diatom/THIRD-PARTY.md ] && cp /diatom/THIRD-PARTY.md "$L/Diatom.md"
+	[ -f "${PLASTRON_DIATOM:-/diatom}/THIRD-PARTY.md" ] && cp "${PLASTRON_DIATOM:-/diatom}/THIRD-PARTY.md" "$L/Diatom.md"
 	[ -f "$SEED_CARD/TortOS/THIRD-PARTY-LICENSES.md" ] && cp "$SEED_CARD/TortOS/THIRD-PARTY-LICENSES.md" "$L/TortOS.md"
 	ls "$L"
 fi
