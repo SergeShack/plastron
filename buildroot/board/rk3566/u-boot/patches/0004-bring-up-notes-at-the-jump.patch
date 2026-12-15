@@ -1,0 +1,86 @@
+Subject: [PATCH] bring-up: note what memory holds at the jump, and exceptions
+
+Not for a release. direct=1 jumps with what was read before the caches went off.
+
+--- a/arch/arm/lib/bootm.c
++++ b/arch/arm/lib/bootm.c
+@@ -307,6 +307,17 @@
+ 	kernel_entry = (void (*)(void *fdt_addr, void *res0, void *res1,
+ 				void *res2))images->ep;
+ 
++	/* Bring-up only: what memory holds at the jump, next to the mark */
++	volatile u32 *note = (volatile u32 *)(BRINGUP_MARK + 0x10);
++	ulong ep = images->ep, ft = (ulong)images->ft_addr;
++	ulong size = images->os.end - images->os.start;
++	int direct = env_get_yesno("direct") == 1;
++
++	if (direct) {
++		flush_dcache_range(ep & ~63UL, ALIGN(ep + size, 64));
++		flush_dcache_range(ft & ~63UL, ALIGN(ft + images->ft_len, 64));
++	}
++
+ 	debug("## Transferring control to Linux (at address %lx)...\n",
+ 		(ulong) kernel_entry);
+ 	bootstage_mark(BOOTSTAGE_ID_RUN_OS);
+@@ -322,6 +333,25 @@
+ 
+ 		update_os_arch_secondary_cores(images->os.arch);
+ 		*(volatile unsigned int *)BRINGUP_MARK = 25;
++		note[0] = *(volatile ulong *)&images->ep;
++		note[1] = ep;
++		note[2] = *(volatile ulong *)&images->ft_addr;
++		note[3] = ft;
++		note[4] = *(volatile u32 *)ep;
++		note[5] = *(volatile u32 *)(ep + 4);
++		/* where the branch at ep + 4 goes: primary_entry */
++		note[6] = *(volatile u32 *)(ep + 4 + (note[5] & 0x3ffffff) * 4);
++		note[7] = *(volatile u32 *)ft;
++		note[8] = current_el();
++		note[9] = get_sctlr();
++		note[10] = images->os.arch;
++#ifndef BRINGUP_NO_LED
++		/* Amber: jumping */
++		*(volatile u32 *)0xfdd60004UL = 0x00e00040;
++#endif
++		*(volatile unsigned int *)BRINGUP_MARK = 26;
++		if (direct)
++			armv8_switch_to_el2(ft, 0, 0, 0, ep, ES_TO_AARCH64);
+ 
+ #ifdef CONFIG_ARMV8_SWITCH_TO_EL1
+ 		armv8_switch_to_el2((u64)images->ft_addr, 0, 0, 0,
+--- a/arch/arm/lib/interrupts_64.c
++++ b/arch/arm/lib/interrupts_64.c
+@@ -81,9 +81,33 @@
+ 	printf("\n");
+ }
+ 
++#include <bringup.h>
++#include <asm/system.h>
+ void show_regs(struct pt_regs *regs)
+ {
+ 	int i;
++	volatile u32 *note = (volatile u32 *)(BRINGUP_MARK + 0x50);
++	ulong far;
++
++	/* Bring-up only: an exception on the way to the kernel */
++	if (*(volatile u32 *)BRINGUP_MARK >= 23 && *(volatile u32 *)BRINGUP_MARK < 64) {
++		if (current_el() == 2)
++			asm volatile("mrs %0, far_el2" : "=r" (far));
++		else
++			asm volatile("mrs %0, far_el1" : "=r" (far));
++		note[0] = 0x21435845;	/* EXC! */
++		note[1] = regs->esr;
++		note[2] = regs->elr;
++		note[3] = regs->elr >> 32;
++		note[4] = far;
++		note[5] = far >> 32;
++		note[6] = regs->regs[30];
++#ifndef BRINGUP_NO_LED
++		*(volatile u32 *)0xfdd60004UL = 0x00e000e0;
++#endif
++		while (1)
++			;
++	}
+ 
+ 	if (gd->flags & GD_FLG_RELOC)
+ 		printf("elr: %016lx lr : %016lx (reloc)\n",

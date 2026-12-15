@@ -14,17 +14,25 @@
 # The LEDs are GPIO0 C5 (green), C6 (amber), C7 (red)
 mw.l 0xfdd60004 0x00e00080
 
-# Which boot of this card this is. Each tries something else (patch 3 of U-Boot):
-#   1 as it is   2 without the RNG   3 without stopping U-Boot's devices
-#   4 and later: without either
+# A new boot loader for this card, left on the boot partition as loader.bin, 10
+# MiB: written to sector 64, read back, and started. No flashing by hand
+if test -e ${devtype} ${devnum}:${distro_bootpart} /loader.bin; then
+	if load ${devtype} ${devnum}:${distro_bootpart} 0x06000000 /loader.bin && mmc dev ${devnum} && mmc write 0x06000000 0x40 0x5000 && mmc read 0x07000000 0x40 0x5000 && cmp.b 0x06000000 0x07000000 0xa00000 && fatrm ${devtype} ${devnum}:${distro_bootpart} /loader.bin; then
+		reset
+	fi
+	mw.l 0xfdd60004 0x00e000c0
+	while true; do sleep 10; done
+fi
+
+# Which boot of this card this is. Each tries something else (U-Boot's patch 4):
+#   1 as it is   2 jumps with what was read before the caches went off
+#   3 and later: that, and the kernel in another part of RAM
 setenv n 1
-setenv skip_rng 0
-setenv skip_remove 0
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env1.txt; then setenv n 2; setenv skip_rng 1; fi
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env2.txt; then setenv n 3; setenv skip_rng 0; setenv skip_remove 1; fi
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env3.txt; then setenv n 4; setenv skip_rng 1; setenv skip_remove 1; fi
-if test -e ${devtype} ${devnum}:${distro_bootpart} /env4.txt; then setenv n 5; fi
-fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x001f0000 mark${n}.bin 0x40
+setenv direct 0
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env1.txt; then setenv n 2; setenv direct 1; fi
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env2.txt; then setenv n 3; setenv kernel_addr_r 0x20000000; fi
+if test -e ${devtype} ${devnum}:${distro_bootpart} /env3.txt; then setenv n 4; fi
+fatwrite ${devtype} ${devnum}:${distro_bootpart} 0x001f0000 mark${n}.bin 0x80
 # What RAM kept from the boot before, if the reset button or a panic ended it:
 # this script's mark, the early log, ramoops
 setenv ram_kept no
