@@ -19,6 +19,7 @@ case $FLAVOR in
 tortos) OUTPUT=$WORK/output ;;
 base) OUTPUT=$WORK/output-base ;;
 brick) OUTPUT=$WORK/output-brick DEFCONFIG=brick_defconfig ;;
+rk3566) OUTPUT=$WORK/output-rk3566 DEFCONFIG=rk3566_defconfig ;;
 *) echo "unknown FLAVOR $FLAVOR" >&2; exit 1 ;;
 esac
 # A release builds in an empty output folder of its own (scripts/release.sh)

@@ -3,7 +3,8 @@
 #
 #   scripts/native.sh [flavor] [Buildroot targets]
 #
-# The flavors are scripts/build.sh's: tortos (the default) or base. TortOS and
+# The flavors are scripts/build.sh's: tortos (the default), base, or
+# rk3566 (the base system for the RG353VS and RG ARC-D). TortOS and
 # diatom are the checkouts beside this one, everything built goes to work/
 # beside them, and the card image to out/. Each can be moved with the
 # variables below. The host needs the packages docker/Dockerfile lists.
@@ -15,6 +16,7 @@ FLAVOR=${1:-tortos}
 case $FLAVOR in
 tortos) OUTPUT=output CARD=sdcard.img ;;
 base) OUTPUT=output-base CARD=sdcard-base.img ;;
+rk3566) OUTPUT=output-rk3566 CARD=rk3566-sdcard-base.img ;;
 *) echo "unknown flavor $FLAVOR" >&2; exit 1 ;;
 esac
 WORK=${PLASTRON_WORK:-$TOP/work}

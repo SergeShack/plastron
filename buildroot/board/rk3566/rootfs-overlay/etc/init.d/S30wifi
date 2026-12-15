@@ -1,0 +1,4 @@
+#!/bin/sh
+# The built-in Wi-Fi's driver (RTL8821CS on SDIO): nothing else loads modules
+# here. In the background, as it reads its firmware
+[ "$1" = start ] && modprobe rtw88_8821cs > /dev/null 2>&1 &
