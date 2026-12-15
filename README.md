@@ -3,11 +3,12 @@
 </p>
 
 a minimal Linux for handhelds, built to boot fast and run
-[TortOS](https://github.com/ericreinsmidt/TortOS). It runs on two: the GKD
+[TortOS](https://github.com/ericreinsmidt/TortOS). It runs on the GKD
 Pixel 2 (Rockchip RK3326S, which Linux calls PX30S) and the TrimUI Brick and
-Brick Hammer (Allwinner A133).
+Brick Hammer (Allwinner A133), and in this fork on the Anbernic RG353VS and
+RG ARC-D (Rockchip RK3566).
 
-On both, the card is the whole system, and plastron is as little as it takes
+On all of them, the card is the whole system, and plastron is as little as it takes
 to boot fast and run TortOS and [diatom](https://github.com/ericreinsmidt/diatom),
 its emulator. Nothing is written to a device's own storage: the Brick starts
 from the card ahead of its own system, and boots that again without the card.
@@ -52,6 +53,41 @@ bootloader spends its time can be read on the running device under
 the Brick, and TF-A's BL31, all built from source.
 
 [THIRD-PARTY.md](THIRD-PARTY.md) says where every part comes from.
+
+## Anbernic RG353VS and RG ARC-D
+
+One card image starts either of them, and U-Boot finds out which it is on.
+Everything below is the fork's; the rest of this page is about plastron as it
+is upstream.
+
+TortOS's first frame comes about 1.4 s after the kernel starts on the RG353VS
+and 1.8 s on the RG ARC-D. The display, sound and headphones, the buttons,
+brightness, battery and Wi-Fi work on both, and so does the USB cable as a
+network device. The RG ARC-D's touchscreen isn't used. Bluetooth and HDMI
+aren't there. There is no updater yet: a new version means a new card image,
+or TortOS's files copied onto the card.
+
+The RG ARC-D starts from the card in TF1 with the power button, and its
+Android is left as it is: without the card it starts as before, and the image
+has no driver for the internal storage. On the RG353VS the USB port that
+reaches a computer is the one marked DC.
+
+The kernel is kernel.org 7.1.2 with ROCKNIX's patches for these devices and
+our own. The boot loader is mainline U-Boot and TF-A's BL31, built from source
+by `scripts/build-rk3566-bootloader.sh`, with Rockchip's prebuilt DDR init.
+
+These build on a Linux computer, without Docker, with TortOS and diatom
+checked out beside this repository and the packages `docker/Dockerfile` lists:
+
+```sh
+scripts/native.sh rk3566-tortos   # out/rk3566-sdcard.img: TortOS on both
+scripts/native.sh rk3566          # the base system alone
+scripts/native.sh release         # out/release: the image, without an SSH
+                                  # key or server, and its sources
+```
+
+The kernel's log is not shown on the screen; after a crash, `/sys/fs/pstore`
+has it. In a development build the device is at 10.42.0.1, as the Pixel 2 is.
 
 ## Installing
 
@@ -135,6 +171,8 @@ buildroot/                  a Buildroot external tree (BR2_EXTERNAL)
     boot.cmd                the U-Boot boot script
     genimage.cfg            the card layout
     rootfs-overlay/         files added to the root filesystem
+  board/rk3566/             the same for the RG353VS and RG ARC-D, with
+                            uboot-gpt.py, for the RG ARC-D's own loader
   board/brick/
     linux/patches/          patches to Allwinner's Linux 4.9
     dts/                    the Brick's device tree (Allwinner's, cut down)

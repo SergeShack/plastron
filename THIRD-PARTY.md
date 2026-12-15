@@ -16,14 +16,15 @@ the license texts and sources of everything in its image.
 On a card, these notices are in the `Licenses` folder, beside TortOS's and
 Diatom's.
 
-## Both devices
+## Every device
 
 - **Buildroot** 2026.02.3 (GPL-2.0-or-later), https://buildroot.org: builds
   each system, its compiler and every package in it.
 - **The packages in each image**, with their versions, licenses and where
   they come from: `buildroot/board/px2/third-party-packages.md` for the GKD
-  Pixel 2 and `buildroot/board/brick/third-party-packages.md` for the TrimUI
-  Brick, made from Buildroot's own manifest of a release build
+  Pixel 2, `buildroot/board/brick/third-party-packages.md` for the TrimUI
+  Brick and `buildroot/board/rk3566/third-party-packages.md` for the RG353VS
+  and RG ARC-D, made from Buildroot's own manifest of a release build
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
@@ -83,6 +84,28 @@ Diatom's.
 
   Both as Creality's Sonic Pad SDK has them.
 
+## Anbernic RG353VS and RG ARC-D
+
+- **Linux** 7.1.2 (GPL-2.0), https://kernel.org, with patches from
+  **ROCKNIX** (https://rocknix.org) for the RK3566 and Anbernic's handhelds
+  and plastron's own (`buildroot/board/rk3566/patches/linux`). The device
+  trees are mainline Linux's.
+- **U-Boot** v2026.01 (GPL-2.0-or-later), https://u-boot.org, its
+  anbernic-rgxx3-rk3566 board with two patches
+  (`buildroot/board/rk3566/u-boot/patches`), one by that board's author.
+- **Trusted Firmware-A** at 5103554 (BSD-3-Clause),
+  https://www.trustedfirmware.org: its BL31.
+- **Rockchip's rkbin** at 3e288fe (Rockchip's binary license),
+  https://github.com/rockchip-linux/rkbin: the DDR init
+  (`rk3568_ddr_1560MHz_v1.26.bin`). Closed, and redistributed as rkbin allows.
+- **Realtek's** firmware for the RTL8821CS Wi-Fi chip, from linux-firmware,
+  under its own license, which lets it be redistributed unchanged.
+- **yabanjin** at 07c4982 (GPL-2.0-or-later, with parts under licenses of
+  their own), https://github.com/PitiBatou/yabanjin: the Saturn core on
+  TortOS's card.
+- **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
+  through Panfrost.
+
 ## Files in this repository that aren't plastron's
 
 ```
@@ -128,6 +151,21 @@ Diatom's.
                    The Brick's boot loader, made by make brick-bootloader:
                    our U-Boot (GPL-2.0+) and TF-A's BL31 (BSD-3-Clause),
                    both built from source.
+
+  buildroot/board/rk3566/patches/linux/
+                   Patches to the Linux kernel, from ROCKNIX and our own.
+                   GPL-2.0, as the kernel is.
+
+  buildroot/board/rk3566/u-boot/patches/
+                   Patches to U-Boot, by Chris Morgan and our own. GPL-2.0+,
+                   as U-Boot is.
+
+  buildroot/board/rk3566/bootloader/
+                   The RG353VS's and RG ARC-D's boot loader, made by
+                   scripts/build-rk3566-bootloader.sh: U-Boot (GPL-2.0+) and
+                   TF-A's BL31 (BSD-3-Clause), both built from source, with
+                   Rockchip's prebuilt DDR init, unmodified, under Rockchip's
+                   terms (the commit of rkbin the script pins).
 
   buildroot/package/splash/frames.bin
                    TortOS's boot animation, from TortOS. GPL-3.0-or-later.

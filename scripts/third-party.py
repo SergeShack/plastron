@@ -3,15 +3,17 @@
 comes from, as Markdown: from Buildroot's own manifest of the image
 (legal-info/manifest.csv), so the list is the build's, not a hand-kept one.
 
-usage: third-party.py MANIFEST DEVICE   (DEVICE: pixel2 or brick)
+usage: third-party.py MANIFEST DEVICE   (DEVICE: pixel2, brick or rk3566)
 
 make third-party writes it to buildroot/board/<board>/third-party-packages.md
 from the last release build; make release stops when the committed list no
 longer matches its build."""
 import csv
+import os
 import sys
 
-NAMES = {"pixel2": "GKD Pixel 2", "brick": "TrimUI Brick"}
+NAMES = {"pixel2": "GKD Pixel 2", "brick": "TrimUI Brick",
+         "rk3566": "Anbernic RG353VS and RG ARC-D"}
 
 # Where the packages built from local folders come from, by their site
 LOCAL = {
@@ -23,11 +25,18 @@ LOCAL = {
 }
 
 
+# Outside the container (scripts/native.sh) they are folders of the user's
+SRC = os.environ.get("PLASTRON_SRC", "/src")
+for name in ("TORTOS", "DIATOM"):
+    if os.environ.get("PLASTRON_" + name):
+        LOCAL[os.environ["PLASTRON_" + name]] = LOCAL["/" + name.lower()]
+
+
 def origin(site):
     for prefix, name in LOCAL.items():
         if site.startswith(prefix):
             return name
-    if site.startswith("/src/"):
+    if site.startswith(SRC + "/"):
         return "plastron, https://github.com/ericreinsmidt/plastron"
     return site
 
