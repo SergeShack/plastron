@@ -8,7 +8,8 @@ DIATOM_VERSION = local
 DIATOM_SITE = $(or $(PLASTRON_DIATOM),/diatom)
 DIATOM_SITE_METHOD = local
 # The Brick's system is the one with the Brick's GPU libraries
-DIATOM_PORT = $(if $(BR2_PACKAGE_PVR_GE8300),brick,pixel2)
+# and the RG353VS's and RG ARC-D's the one with a Cortex-A55
+DIATOM_PORT = $(if $(BR2_PACKAGE_PVR_GE8300),brick,$(if $(BR2_cortex_a55),rk3566,pixel2))
 ifeq ($(DIATOM_PORT),brick)
 DIATOM_DEPENDENCIES = sdl2 zlib host-pkgconf
 else

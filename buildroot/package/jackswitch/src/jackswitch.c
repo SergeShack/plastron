@@ -7,6 +7,11 @@
  * the codec's "Playback Mux" stays on whatever it was set to. This sets it
  * to HP while headphones are in and SPK otherwise, once at startup and then
  * on every change. It sleeps in read() in between.
+ *
+ * On the Anbernic RG ARC-D the speakers are behind an amplifier on the
+ * headphone output, not on the codec's own speaker output, so there the mux
+ * stays on HP and the amplifier is what goes on and off: the sound card's
+ * "Internal Speakers Switch", which only such a board has.
  */
 #include <alsa/asoundlib.h>
 #include <fcntl.h>
@@ -85,6 +90,28 @@ static int set_output(snd_ctl_t *ctl, const char *output)
 	return -1;
 }
 
+/* The speakers' amplifier on or off; -1 on a board without that switch */
+static int set_amplifier(snd_ctl_t *ctl, int on)
+{
+	snd_ctl_elem_id_t *id;
+	snd_ctl_elem_value_t *value;
+
+	snd_ctl_elem_id_alloca(&id);
+	snd_ctl_elem_value_alloca(&value);
+	snd_ctl_elem_id_set_interface(id, SND_CTL_ELEM_IFACE_MIXER);
+	snd_ctl_elem_id_set_name(id, "Internal Speakers Switch");
+	snd_ctl_elem_value_set_id(value, id);
+	snd_ctl_elem_value_set_boolean(value, 0, on);
+	return snd_ctl_elem_write(ctl, value) < 0 ? -1 : 0;
+}
+
+static int follow_jack(snd_ctl_t *ctl, int headphones)
+{
+	if (set_amplifier(ctl, !headphones) == 0)
+		return set_output(ctl, "HP");
+	return set_output(ctl, headphones ? "HP" : "SPK");
+}
+
 int main(void)
 {
 	int fd = open_headphone_jack();
@@ -97,7 +124,7 @@ int main(void)
 		return 1;
 	}
 
-	if (set_output(ctl, headphones_in(fd) ? "HP" : "SPK") < 0) {
+	if (follow_jack(ctl, headphones_in(fd)) < 0) {
 		log_to_kernel("jackswitch: can't set Playback Mux\n");
 		sleep(10);
 		return 1;
@@ -106,7 +133,7 @@ int main(void)
 	struct input_event event;
 	while (read(fd, &event, sizeof(event)) == sizeof(event)) {
 		if (event.type == EV_SW && event.code == SW_HEADPHONE_INSERT)
-			set_output(ctl, event.value ? "HP" : "SPK");
+			follow_jack(ctl, event.value);
 	}
 	return 1;
 }

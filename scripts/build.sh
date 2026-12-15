@@ -19,7 +19,8 @@ case $FLAVOR in
 tortos) OUTPUT=$WORK/output ;;
 base) OUTPUT=$WORK/output-base ;;
 brick) OUTPUT=$WORK/output-brick DEFCONFIG=brick_defconfig ;;
-rk3566) OUTPUT=$WORK/output-rk3566 DEFCONFIG=rk3566_defconfig ;;
+rk3566) OUTPUT=$WORK/output-rk3566-base DEFCONFIG=rk3566_defconfig ;;
+rk3566-tortos) OUTPUT=$WORK/output-rk3566 DEFCONFIG=rk3566_defconfig ;;
 *) echo "unknown FLAVOR $FLAVOR" >&2; exit 1 ;;
 esac
 # A release builds in an empty output folder of its own (scripts/release.sh)
@@ -33,9 +34,15 @@ if [ ! -d "$BUILDROOT" ]; then
 fi
 
 make -C "$BUILDROOT" O="$OUTPUT" BR2_EXTERNAL=$SRC/buildroot BR2_DL_DIR=$WORK/dl $DEFCONFIG
-if [ "$FLAVOR" = tortos ]; then
+FRAGMENTS=
+case $FLAVOR in
+tortos) FRAGMENTS=$SRC/buildroot/board/tortos/tortos.config ;;
+rk3566-tortos)
+	FRAGMENTS="$SRC/buildroot/board/tortos/tortos.config $SRC/buildroot/board/rk3566/tortos.config" ;;
+esac
+if [ -n "$FRAGMENTS" ]; then
 	"$BUILDROOT/support/kconfig/merge_config.sh" -m -O "$OUTPUT" \
-		"$OUTPUT/.config" $SRC/buildroot/board/tortos/tortos.config >/dev/null
+		"$OUTPUT/.config" $FRAGMENTS >/dev/null
 	make -C "$OUTPUT" olddefconfig >/dev/null
 fi
 make -C "$OUTPUT" "$@"

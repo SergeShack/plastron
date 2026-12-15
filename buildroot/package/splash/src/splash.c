@@ -99,6 +99,8 @@ static uint32_t get32(const uint8_t *p)
 /* One frame's runs into ordinary memory, row by row against the dumb
  * buffer's pitch. Ordinary memory and one copy after, because the buffer the
  * display reads is uncached and writing it piecemeal is slow. */
+static int upright;	/* the panel is landscape: each frame turned back */
+
 static void frame_decode(unsigned n, uint32_t *out, uint32_t pitch_px)
 {
 	uint32_t start = get32(frames + 12 + 4 * n);
@@ -108,8 +110,12 @@ static void frame_decode(unsigned n, uint32_t *out, uint32_t pitch_px)
 	for (const uint8_t *p = frames + start; p + 8 <= frames + end && y < frame_h; p += 8) {
 		uint32_t count = get32(p), color = get32(p + 4);
 
-		while (count--) {
-			out[y * pitch_px + x] = color;
+		while (count-- && y < frame_h) {
+			/* The frames are a quarter turn counter-clockwise */
+			if (upright)
+				out[x * pitch_px + (frame_h - 1 - y)] = color;
+			else
+				out[y * pitch_px + x] = color;
 			if (++x == frame_w) { x = 0; y++; }
 		}
 	}
@@ -186,6 +192,7 @@ static int picture_create(int fd, uint32_t width, uint32_t height, struct buffer
 #define GAMMA_GREEN 1.5
 #define GAMMA_BLUE  1.0
 
+#ifndef PANEL_PLAIN
 static void gamma_set(int fd, uint32_t crtc)
 {
 	drmModeCrtc *c = drmModeGetCrtc(fd, crtc);
@@ -205,6 +212,7 @@ static void gamma_set(int fd, uint32_t crtc)
 	if (drmModeCrtcSetGamma(fd, crtc, size, red, green, blue))
 		perror("splash: gamma");
 }
+#endif
 
 static void flip_done(int fd, unsigned seq, unsigned sec, unsigned usec, void *data)
 {
@@ -286,7 +294,15 @@ int main(void)
 		buffer_destroy(fd, &buf[0], size);
 		buffer_destroy(fd, &buf[1], size);
 		free(pixels);
-		animated = 0;
+		/* An RG353VS's panel is landscape, the frames' other way round */
+		upright = frame_w == mode.vdisplay && frame_h == mode.hdisplay &&
+			  picture_create(fd, mode.hdisplay, mode.vdisplay, buf, &pitch, &size,
+					 &pixels) == 0;
+		animated = upright;
+		if (upright) {
+			frame_decode(0, pixels, pitch / 4);
+			memcpy(buf[0].map, pixels, size);
+		}
 	}
 	if (!animated) {
 		if (picture_create(fd, mode.hdisplay, mode.vdisplay, buf, &pitch, &size,
@@ -314,7 +330,9 @@ int main(void)
 	log_to_kernel(line);
 
 	/* After the first frame, not before: see gamma_set */
+#ifndef PANEL_PLAIN
 	gamma_set(fd, crtc);
+#endif
 
 	/* The rest of the frames at the video's rate, each on its own deadline
 	 * from the first, so a late frame does not push every later one back. */

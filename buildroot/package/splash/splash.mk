@@ -23,8 +23,12 @@ SPLASH_FRAMES = frames.bin
 SPLASH_LIBS = $$($(PKG_CONFIG_HOST_BINARY) --cflags --libs libdrm) -lm
 endif
 
+# The color correction is the GKD Pixel 2's panel's; the RG353VS and RG ARC-D
+# (the Cortex-A55) have others
+SPLASH_PANEL = $(if $(BR2_cortex_a55),-DPANEL_PLAIN)
+
 define SPLASH_BUILD_CMDS
-	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra \
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) $(SPLASH_PANEL) -Wall -Wextra \
 		-o $(@D)/splash $(@D)/$(SPLASH_SOURCE_C) $(SPLASH_LIBS)
 endef
 
