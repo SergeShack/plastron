@@ -1,0 +1,103 @@
+Subject: [PATCH] bring-up: LED stages and a log in RAM from the start
+
+Not for a release. board/rk3566/boot.cmd saves the log to the card.
+
+diff --git a/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rgxx3.dtsi b/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rgxx3.dtsi
+index b65d3fe46..50d73ca34 100644
+--- a/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rgxx3.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rgxx3.dtsi
+@@ -37,7 +37,7 @@ reserved-memory {
+ 
+ 		ramoops@110000 {
+ 			compatible = "ramoops";
+-			reg = <0x0 0x110000 0x0 0xf0000>;
++			reg = <0x0 0x110000 0x0 0xd0000>;
+ 			console-size = <0x80000>;
+ 			record-size = <0x20000>;
+ 		};
+diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
+index 87a822e5c..3e33c0349 100644
+--- a/arch/arm64/kernel/head.S
++++ b/arch/arm64/kernel/head.S
+@@ -83,6 +83,11 @@
+ 	 *  x21        primary_entry() .. start_kernel()        FDT pointer passed at boot in x0
+ 	 */
+ SYM_CODE_START(primary_entry)
++	/* Bring-up only: red + green, the kernel's first instructions ran */
++	mov_q	x9, 0xfdd60004
++	mov	w10, #0x00a0
++	movk	w10, #0x00e0, lsl #16
++	str	w10, [x9]
+ 	bl	record_mmu_state
+ 	bl	preserve_boot_args
+ 
+diff --git a/drivers/tty/serial/Makefile b/drivers/tty/serial/Makefile
+index bba7b21a4..f399644a0 100644
+--- a/drivers/tty/serial/Makefile
++++ b/drivers/tty/serial/Makefile
+@@ -6,7 +6,7 @@
+ obj-$(CONFIG_SERIAL_CORE) += serial_base.o
+ serial_base-y := serial_core.o serial_base_bus.o serial_ctrl.o serial_port.o
+ 
+-obj-$(CONFIG_SERIAL_EARLYCON) += earlycon.o
++obj-$(CONFIG_SERIAL_EARLYCON) += earlycon.o earlycon-ramlog.o
+ obj-$(CONFIG_SERIAL_EARLYCON_SEMIHOST) += earlycon-semihost.o
+ obj-$(CONFIG_SERIAL_EARLYCON_RISCV_SBI) += earlycon-riscv-sbi.o
+ 
+diff --git a/drivers/tty/serial/earlycon-ramlog.c b/drivers/tty/serial/earlycon-ramlog.c
+new file mode 100644
+index 000000000..9fe057d19
+--- /dev/null
++++ b/drivers/tty/serial/earlycon-ramlog.c
+@@ -0,0 +1,51 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Bring-up only: an early console that writes to a fixed piece of RAM, for
++ * devices whose serial port isn't reachable. earlycon=ramlog,mmio,<address>
++ * A header (magic, bytes written so far) and then a ring.
++ */
++#include <linux/console.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/serial_core.h>
++
++#define RAMLOG_SIZE	0x10000
++#define RAMLOG_HEADER	16
++#define RAMLOG_MAGIC	0x474f4c52	/* RLOG */
++
++static void __iomem *ramlog;
++static u32 ramlog_count;
++
++static void ramlog_write(struct console *con, const char *s, unsigned int n)
++{
++	while (n--) {
++		writeb(*s++, ramlog + RAMLOG_HEADER +
++		       ramlog_count % (RAMLOG_SIZE - RAMLOG_HEADER));
++		ramlog_count++;
++	}
++	writel(ramlog_count, ramlog + 4);
++}
++
++static int __init ramlog_setup(struct earlycon_device *device, const char *opt)
++{
++	void __iomem *led;
++
++	if (!device->port.mapbase)
++		return -ENODEV;
++	/* Kept for good: the late warning about a leaked mapping is this one */
++	ramlog = early_ioremap(device->port.mapbase, RAMLOG_SIZE);
++	if (!ramlog)
++		return -ENOMEM;
++	writel(0, ramlog + 4);
++	writel(RAMLOG_MAGIC, ramlog);
++	device->con->write = ramlog_write;
++
++	/* Green + amber: the kernel has its MMU on and is logging */
++	led = early_ioremap(0xfdd60000, 0x1000);
++	if (led) {
++		writel(0x00e00060, led + 4);
++		early_iounmap(led, 0x1000);
++	}
++	return 0;
++}
++EARLYCON_DECLARE(ramlog, ramlog_setup);
