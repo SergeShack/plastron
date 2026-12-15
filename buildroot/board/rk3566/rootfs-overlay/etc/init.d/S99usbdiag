@@ -23,6 +23,7 @@ boot_mount() {
 save() {
 	boot_mount || return
 	cp $LOG /tmp/bootfs/usbdiag.txt
+	cp /tmp/usbtrace*.txt /tmp/bootfs/ 2>/dev/null
 	dmesg > /tmp/bootfs/dmesg2.txt
 	umount /tmp/bootfs
 }
@@ -32,7 +33,7 @@ snap() {
 		echo "--- $1, $(cut -d' ' -f1 /proc/uptime) s"
 		grep -H . /sys/class/extcon/*/state /sys/class/udc/*/state /sys/class/udc/*/current_speed \
 			/sys/class/net/usb0/carrier /sys/bus/platform/devices/$DEV/power/runtime_status 2>&1
-		for a in 0xfdca0000 0xfdca0004 0xfdca0008 0xfdca0080 0xfdca0084 0xfdca00c0 0xfdc50100 0xfdc50104 0xfdc50108; do
+		for a in 0xfdca0000 0xfdca0004 0xfdca0008 0xfdca0080 0xfdca0084 0xfdca00c0 0xfdc50104 0xfe8a0000 0xfe8a0030 0xfcc0c11c 0xfcc0c200; do
 			echo "$a $(devmem $a 32 2>&1)"
 		done
 		cat /sys/kernel/debug/usb/$DEV/regdump 2>&1 | grep -E '^(GCTL|GSTS|GUCTL|GUSB2|GUSB3|GSNPSID|DCFG|DCTL|DSTS|DEVTEN|DALEPENA)'
@@ -41,66 +42,102 @@ snap() {
 }
 
 up() { # a computer took the device
-	for _ in 1 2 3 4 5 6 7 8; do
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
 		[ "$(cat /sys/class/udc/*/state 2>/dev/null)" = configured ] && return 0
 		sleep 1
 	done
 	return 1
 }
 
-bind() {
-	echo "" > $G/UDC 2>/dev/null
-	sleep 1
-	echo $DEV > $G/UDC 2>> $LOG
-	ip link set usb0 up
+# What the controller and the computer say to each other, into usbtrace<way>.txt
+T=/sys/kernel/tracing
+trace_on() {
+	mountpoint -q $T || mount -t tracefs none $T
+	echo 8192 > $T/buffer_size_kb
+	echo > $T/trace
+	echo 1 > $T/events/dwc3/enable
+	# reads and writes of registers are most of it, and not wanted
+	for e in dwc3_readl dwc3_writel; do echo 0 > $T/events/dwc3/$e/enable; done
+	echo 1 > $T/tracing_on
+} 2>/dev/null
+trace_save() {
+	echo 0 > $T/tracing_on
+	head -c 400000 $T/trace > /tmp/usbtrace$1.txt
+} 2>/dev/null
+
+set_bits() { # address, bits to clear, bits to set
+	v=$(devmem $1 32)
+	devmem $1 32 $(((v & ~$2) | $3))
 }
 
-rebind_driver() {
+# What Rockchip's own kernel sets in this PHY (rk3568_usb2phy_tuning) and
+# mainline doesn't: pre-emphasis, a taller eye
+tune_phy() {
+	set_bits 0xfe8a0030 0x4 0
+	set_bits 0xfe8a0000 0x7 0x4
+	set_bits 0xfe8a0030 0x70 0x60
+}
+
+# and in the controller: dis_enblslpm, dis-u2-freeclk-exists,
+# dis-tx-ipgap-linecheck
+tune_controller() {
+	set_bits 0xfcc0c200 0x40000100 0
+	set_bits 0xfcc0c11c 0 0x10000000
+}
+
+unbind() {
 	echo "" > $G/UDC 2>/dev/null
-	echo $DEV > $DRV/unbind
 	sleep 1
-	echo $DEV > $DRV/bind
-	echo on > /sys/bus/platform/devices/$DEV/power/control
-	sleep 1
+}
+bind() {
 	echo $DEV > $G/UDC 2>> $LOG
 	ip link set usb0 up
 }
 
 wifi() {
 	boot_mount || return
-	[ ! -f /tmp/bootfs/wifi.conf ] || cp /tmp/bootfs/wifi.conf /tmp/wifi.conf
+	# Notepad's line ends and byte order mark out
+	[ ! -f /tmp/bootfs/wifi.conf ] || tr -d '\r' < /tmp/bootfs/wifi.conf | sed "1s/^$(printf '\357\273\277')//" > /tmp/wifi.conf
 	umount /tmp/bootfs
 	[ -f /tmp/wifi.conf ] || return
+	if grep -q 'ssid="NETWORK"' /tmp/wifi.conf; then return; fi
 	ip link set wlan0 up
 	wpa_supplicant -B -i wlan0 -D nl80211 -c /tmp/wifi.conf > /tmp/wpa.log 2>&1
-	udhcpc -i wlan0 -t 20 -n > /tmp/udhcpc.log 2>&1
-	say "Wi-Fi: $(ip -4 addr show wlan0 | grep inet || echo no address)"
+	udhcpc -i wlan0 -t 10 -n > /tmp/udhcpc.log 2>&1
+	say "Wi-Fi: $(ip -4 addr show wlan0 2>&1 | grep -o 'inet [0-9.]*' || echo no address)"
 }
 
 run() {
 	kill "$(cat /var/run/usbgadget.pid)" 2>/dev/null
 	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
 	wifi
+	echo on > /sys/bus/platform/devices/$DEV/power/control
 	way=0
-	for what in "as it started" "bound again" "bound again later" "driver started again" "PHY kept awake" "PHY kept awake, driver started again"; do
+	for what in "bound again" "PHY tuned" "PHY and controller tuned" "the same at full speed" "full speed, no Windows descriptors"; do
+		unbind
 		case $way in
-		1) bind ;;
-		2) sleep 10; bind ;;
-		3) rebind_driver ;;
-		4) devmem 0xfdca0000 32 0x01ff01d2; bind ;;
-		5) rebind_driver; devmem 0xfdca0000 32 0x01ff01d2; bind ;;
+		1) tune_phy ;;
+		2) tune_controller ;;
+		3) echo full-speed > $G/max_speed ;;
+		4) echo 0 > $G/os_desc/use ;;
 		esac
+		trace_on
+		bind
 		if up; then
+			trace_save $way
 			snap "$way: $what: WORKS"
 			say "USB: works ($way: $what)"
 			save
 			return
 		fi
+		trace_save $way
 		snap "$way: $what: no"
 		say "USB: no computer yet ($way: $what)"
+		# each time, in case the next one hangs
+		save
 		way=$((way + 1))
 	done
-	save
 	say "USB: none of them worked. The logs are on the card"
+	save
 }
 run < /dev/null > /dev/null 2>&1 &
