@@ -59,7 +59,13 @@ start)
 	echo 0x0201 > bcdDevice
 	mkdir -p strings/0x409
 	echo "TortOS" > strings/0x409/manufacturer
-	cat /proc/device-tree/model > strings/0x409/product
+	tr -d '\0' < /proc/device-tree/model > strings/0x409/product
+	# Windows needs this one: the kernel says there is a serial number as soon
+	# as there are strings, and sends an empty one if it isn't set, at which
+	# Windows resets the device, over and over ("USB device not recognized").
+	# The SoC's own if U-Boot passed it on
+	serial=$(tr -cd '0-9A-Za-z' 2>/dev/null < /proc/device-tree/serial-number)
+	echo "${serial:-0001}" > strings/0x409/serialnumber
 	mkdir -p functions/ncm.usb0
 	echo 02:70:78:32:00:01 > functions/ncm.usb0/dev_addr
 	echo 02:70:78:32:00:02 > functions/ncm.usb0/host_addr

@@ -65,26 +65,6 @@ trace_save() {
 	head -c 400000 $T/trace > /tmp/usbtrace$1.txt
 } 2>/dev/null
 
-set_bits() { # address, bits to clear, bits to set
-	v=$(devmem $1 32)
-	devmem $1 32 $(((v & ~$2) | $3))
-}
-
-# What Rockchip's own kernel sets in this PHY (rk3568_usb2phy_tuning) and
-# mainline doesn't: pre-emphasis, a taller eye
-tune_phy() {
-	set_bits 0xfe8a0030 0x4 0
-	set_bits 0xfe8a0000 0x7 0x4
-	set_bits 0xfe8a0030 0x70 0x60
-}
-
-# and in the controller: dis_enblslpm, dis-u2-freeclk-exists,
-# dis-tx-ipgap-linecheck
-tune_controller() {
-	set_bits 0xfcc0c200 0x40000100 0
-	set_bits 0xfcc0c11c 0 0x10000000
-}
-
 unbind() {
 	echo "" > $G/UDC 2>/dev/null
 	sleep 1
@@ -113,13 +93,15 @@ run() {
 	wifi
 	echo on > /sys/bus/platform/devices/$DEV/power/control
 	way=0
-	for what in "bound again" "PHY tuned" "PHY and controller tuned" "the same at full speed" "full speed, no Windows descriptors"; do
+	for what in "with a serial number" "no strings" "no strings or Windows descriptors"; do
 		unbind
 		case $way in
-		1) tune_phy ;;
-		2) tune_controller ;;
-		3) echo full-speed > $G/max_speed ;;
-		4) echo 0 > $G/os_desc/use ;;
+		1) rmdir $G/strings/0x409 ;;
+		2)
+			echo 0 > $G/os_desc/use
+			# so Windows looks afresh rather than at what it remembers
+			echo 0x0202 > $G/bcdDevice
+			;;
 		esac
 		trace_on
 		bind
