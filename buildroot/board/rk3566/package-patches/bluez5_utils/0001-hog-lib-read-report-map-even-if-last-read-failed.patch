@@ -1,0 +1,28 @@
+From: Serge S <44861737+SergeShack@users.noreply.github.com>
+Subject: [PATCH] input/hog-lib: Read the Report Map even if the last read failed
+
+Some gamepads answer a Report or CCC descriptor read with "Attribute
+Not Found". When such a read was the last one to complete, the Report
+Map was never read, no uhid device was created and the gamepad
+connected but did nothing.
+---
+--- a/profiles/input/hog-lib.c
++++ b/profiles/input/hog-lib.c
+@@ -159,11 +159,16 @@
+ 
+ 	queue_remove(hog->gatt_op, req);
+ 
+-	if (!status && queue_isempty(hog->gatt_op)) {
++	if (queue_isempty(hog->gatt_op)) {
+ 		/* Report Map must be read last since that can result
+ 		 * in uhid being created and the driver may start to
+ 		 * use UHID_SET_REPORT which requires the report->id to
+ 		 * be known what attribute to send to.
++		 *
++		 * Whatever the last request's status: some gamepads
++		 * answer a Report or CCC read with an error, and when
++		 * that came last the Report Map was never read and no
++		 * input device was made.
+ 		 */
+ 		read_report_map(hog);
+ 	}

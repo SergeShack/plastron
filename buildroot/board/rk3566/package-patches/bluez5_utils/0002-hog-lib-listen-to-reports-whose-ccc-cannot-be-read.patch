@@ -1,0 +1,46 @@
+From: Serge S <44861737+SergeShack@users.noreply.github.com>
+Subject: [PATCH] input/hog-lib: Listen to reports whose CCC cannot be read
+
+Some gamepads answer every Client Characteristic Configuration read
+with "Attribute Not Found". The CCC was then never written and the
+report notifications never registered, so after bluetoothd restarted
+(at every boot) the gamepad connected, sent its reports, and did
+nothing. Write the CCC anyway, and register for the notifications even
+if the write fails too.
+---
+--- a/profiles/input/hog-lib.c
++++ b/profiles/input/hog-lib.c
+@@ -361,11 +361,11 @@
+ 	struct report *report = req->user_data;
+ 	struct bt_hog *hog = report->hog;
+ 
+-	if (status != 0) {
++	/* Listened to even when the write failed: a gamepad that refuses
++	 * its CCC may still notify, enabled since it was bonded. */
++	if (status != 0)
+ 		error("Write report characteristic descriptor failed: %s",
+ 							att_ecode2str(status));
+-		goto remove;
+-	}
+ 
+ 	if (report->notifyid)
+ 		goto remove;
+@@ -404,14 +404,14 @@
+ 	struct gatt_request *req = user_data;
+ 	struct report *report = req->user_data;
+ 
+-	if (status != 0) {
++	/* Written whether or not it could be read: some gamepads answer
++	 * every CCC read with an error, and then the report's notifications
++	 * were never taken, though the gamepad sends them. */
++	if (status != 0)
+ 		error("Error reading CCC value: %s", att_ecode2str(status));
+-		goto remove;
+-	}
+ 
+ 	write_ccc(report->hog, report->hog->attrib, report->ccc_handle, report);
+ 
+-remove:
+ 	remove_gatt_req(req, status);
+ }
+ 

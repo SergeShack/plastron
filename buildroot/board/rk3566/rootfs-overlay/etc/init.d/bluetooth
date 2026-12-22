@@ -66,6 +66,12 @@ start() {
 		# The first time the driver loads and finds the chip itself; after
 		# an off, it is bound to it again. Either way the firmware upload
 		# takes about a second
+		# ecdh_generic first: Bluetooth LE's pairing (SMP) is set up when
+		# the adapter registers, and gives up for good if the ECDH it needs
+		# isn't there yet. The kernel loads it on demand, but too late for
+		# that: an LE gamepad then failed to pair with "security requested
+		# but not available"
+		modprobe ecdh_generic 2> /dev/null
 		if [ -d $DRV ]; then echo $CHIP > $DRV/bind; else modprobe hci_uart || return 1; fi
 		for i in $(seq 1 50); do
 			[ -d /sys/class/bluetooth/hci0 ] && break
@@ -73,15 +79,28 @@ start() {
 		done
 		[ -d /sys/class/bluetooth/hci0 ] || return 1
 	fi
-	hciconfig hci0 up || return 1
+	# The gamepads' drivers, before a pad connects: nothing here loads a
+	# module when a device appears (no udev or mdev), and the generic HID
+	# driver, built in, would take a DualShock or a Switch Pro pad instead,
+	# and give it the wrong buttons or none. hidp and uhid too, for BlueZ
+	for m in hidp uhid hid-playstation hid-sony hid-nintendo hid-microsoft; do
+		modprobe $m 2> /dev/null
+	done
 	# Only this device's own pairings in /var/lib/bluetooth, which is where
 	# BlueZ and TortOS look: one card goes between an RG353VS and an RG ARC-D,
 	# each its own adapter with its own pairings, and TortOS lists every
 	# adapter's folder it finds. With both there, the RG ARC-D showed the
 	# RG353VS's headset as paired, and connected rather than paired it, which
 	# the headset refused. /var/lib/bluetooth links here (post-build.sh)
-	a=$(hciconfig hci0 | sed -n 's/.*BD Address: \([0-9A-F:]*\).*/\1/p')
-	[ -n "$a" ] || return 1
+	# The address is there once the kernel has set the chip up, a moment
+	# after hci0 appears; all zeros until then. Read too early, the pairings
+	# went to a folder named 00:00:00:00:00:00 and the real ones looked gone
+	for i in $(seq 1 50); do
+		a=$(hciconfig hci0 | sed -n 's/.*BD Address: \([0-9A-F:]*\).*/\1/p')
+		[ -n "$a" ] && [ "$a" != 00:00:00:00:00:00 ] && break
+		sleep 0.1
+	done
+	[ -n "$a" ] && [ "$a" != 00:00:00:00:00:00 ] || return 1
 	mkdir -p $BONDS
 	for l in $BONDS/*; do [ -L "$l" ] && [ "${l##*/}" != "$a" ] && rm -f "$l"; done
 	if grep -q " $STATE " /proc/mounts; then
@@ -92,6 +111,31 @@ start() {
 	# says it ("Anbernic RG353VS")
 	printf '[General]\nName = %s\n' "$(tr -d '\0' < /proc/device-tree/model)" > $RUN/bluetooth.conf
 	daemon bluetoothd /usr/libexec/bluetooth/bluetoothd -n -f $RUN/bluetooth.conf
+	# Powered by bluetoothd, not by hciconfig: only a power-on through BlueZ's
+	# management interface sets up Bluetooth LE's pairing (SMP). Up by
+	# hciconfig first, a headset still paired, but an LE gamepad sent its
+	# Security Request to nobody and gave up. A few seconds for bluetoothd to
+	# come up and take the adapter
+	for i in $(seq 1 10); do
+		timeout 3 bluetoothctl power on 2> /dev/null | grep -q succeeded && break
+		sleep 0.5
+	done
+	# A pairing agent that stays. TortOS pairs with one-shot `bluetoothctl
+	# --agent NoInputNoOutput pair`, and bluetoothctl registers that agent only
+	# in interactive mode, so there never was one. A headset didn't need it:
+	# the kernel answers a Bluetooth Classic "just works" pairing itself. An LE
+	# gamepad's pairing is asked of bluetoothd, which with no agent said no.
+	# Interactive, with stdin a pipe nobody writes to: a pairing TortOS asked
+	# for is accepted without a question, and one nobody asked for gets the
+	# agent's prompt, which nobody answers, and fails
+	if ! running $RUN/btagent.pid; then
+		rm -f $RUN/btagent.in
+		mkfifo $RUN/btagent.in
+		sleep 2147483647 > $RUN/btagent.in &
+		echo $! > $RUN/btagent-hold.pid
+		bluetoothctl --agent NoInputNoOutput < $RUN/btagent.in > /dev/null 2>&1 &
+		echo $! > $RUN/btagent.pid
+	fi
 	# Its volume in software, which every headset hears. The headset's own
 	# (AVRCP's, --a2dp-volume) is the Brick's choice, but a headset may take
 	# it and not apply it: on the RG353VS one earbud pair played at full
@@ -106,6 +150,9 @@ start() {
 
 stop() {
 	stopd btplayer
+	stopd btagent
+	stopd btagent-hold
+	rm -f $RUN/btagent.in
 	stopd bluealsa
 	stopd bluetoothd
 	[ -e $DRV/$CHIP ] && echo $CHIP > $DRV/unbind
