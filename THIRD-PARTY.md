@@ -27,7 +27,10 @@ Diatom's.
   and RG ARC-D, made from Buildroot's own manifest of a release build
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
-  exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
+  exfatprogs, wpa_supplicant, and on the Brick, the RG353VS and the RG ARC-D
+  BlueZ and bluez-alsa. On the RG353VS and RG ARC-D BlueZ carries two patches
+  of plastron's (`buildroot/board/rk3566/package-patches/bluez5_utils`), for
+  gamepads that answer some reads with an error.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 
@@ -98,8 +101,9 @@ Diatom's.
 - **Rockchip's rkbin** at 3e288fe (Rockchip's binary license),
   https://github.com/rockchip-linux/rkbin: the DDR init
   (`rk3568_ddr_1560MHz_v1.26.bin`). Closed, and redistributed as rkbin allows.
-- **Realtek's** firmware for the RTL8821CS Wi-Fi chip, from linux-firmware,
-  under its own license, which lets it be redistributed unchanged.
+- **Realtek's** firmware for the RTL8821CS Wi-Fi and Bluetooth chip, from
+  linux-firmware, under its own license, which lets it be redistributed
+  unchanged.
 - **yabanjin** at 07c4982 (GPL-2.0-or-later, with parts under licenses of
   their own), https://github.com/PitiBatou/yabanjin: the Saturn core on
   TortOS's card.
