@@ -131,9 +131,15 @@ start() {
 	if ! running $RUN/btagent.pid; then
 		rm -f $RUN/btagent.in
 		mkfifo $RUN/btagent.in
-		sleep 2147483647 > $RUN/btagent.in &
+		# Their files set by exec, before anything runs: BusyBox's sleep
+		# runs inside the shell, and a redirection on it kept copies of the
+		# caller's output open. TortOS starts this script from the menu and
+		# waits for that output to end, so turning Bluetooth on there waited
+		# out its whole deadline, said it had failed, and never started the
+		# headset loop: the sound stayed on the speaker
+		( exec < /dev/null 2> /dev/null; exec > $RUN/btagent.in; exec sleep 2147483647 ) &
 		echo $! > $RUN/btagent-hold.pid
-		bluetoothctl --agent NoInputNoOutput < $RUN/btagent.in > /dev/null 2>&1 &
+		( exec > /dev/null 2>&1; exec < $RUN/btagent.in; exec bluetoothctl --agent NoInputNoOutput ) &
 		echo $! > $RUN/btagent.pid
 	fi
 	# Its volume in software, which every headset hears. The headset's own
