@@ -19,5 +19,6 @@ ttyS2::respawn:/sbin/getty -L ttyS2 1500000 vt100
 ::shutdown:/etc/init.d/rcK
 ::shutdown:/bin/kill -TERM -1
 ::shutdown:/bin/usleep 200000
+::shutdown:/etc/init.d/bluetooth stop
 ::shutdown:/etc/init.d/datapart stop
 ::shutdown:/bin/umount -a -r

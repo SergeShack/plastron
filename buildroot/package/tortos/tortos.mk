@@ -9,8 +9,8 @@ TORTOS_SITE = $(or $(PLASTRON_TORTOS),/tortos)
 TORTOS_SITE_METHOD = local
 # diatom too: its binary goes on the card with TortOS's (see the install)
 TORTOS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg sqlite alsa-lib zlib diatom
-# libdbus for btplayer, built only for the Brick (below)
-TORTOS_DEPENDENCIES += $(if $(BR2_PACKAGE_PVR_GE8300),dbus)
+# libdbus for btplayer, built for the devices with Bluetooth (below)
+TORTOS_DEPENDENCIES += $(if $(BR2_PACKAGE_PVR_GE8300)$(BR2_cortex_a55),dbus)
 # The Saturn core, which only the RK3566 has
 TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin)
 TORTOS_CORES = $(if $(BR2_cortex_a55),$(YABANJIN_DIR)/yabause/src/libretro)
@@ -63,14 +63,14 @@ define TORTOS_BUILD_CMDS
 		$(TORTOS_UPDATER) $(TORTOS_EXTRA)
 endef
 #
-# And on the Brick, the one with Bluetooth, btplayer (tools/btplayer.c): a
+# And on the Brick and the RK3566, the ones with Bluetooth, btplayer (tools/btplayer.c): a
 # headset's play, pause, next and previous for Muse, and its own volume,
 # run from the card by /etc/init.d/bluetooth
 #
 # No updater on the RK3566 yet: it writes to /dev/mmcblk0, which on an RG
 # ARC-D is the internal storage, not the card
 TORTOS_UPDATER = $(if $(filter rk3566,$(TORTOS_DEVICE)),,$(TORTOS_BUILD_DIR)/tortos-update)
-TORTOS_EXTRA = $(if $(filter brick,$(TORTOS_DEVICE)),$(TORTOS_BUILD_DIR)/btplayer)
+TORTOS_EXTRA = $(if $(filter brick rk3566,$(TORTOS_DEVICE)),$(TORTOS_BUILD_DIR)/btplayer)
 
 # TortOS runs from the card's games partition, as on the Brick, so it can be
 # updated by copying files onto the card. What goes there is TortOS's own
@@ -98,6 +98,7 @@ define TORTOS_INSTALL_TARGET_CMDS
 	DEVICE=$(TORTOS_DEVICE) OUT=$(TORTOS_CARD) VERSION="$(TORTOS_VERSION_NUMBER)" \
 		TORTOS_ELF=$(@D)/$(TORTOS_BUILD_DIR)/tortos.elf \
 		MUSE_ELF=$(@D)/$(TORTOS_BUILD_DIR)/muse \
+		$(if $(filter rk3566,$(TORTOS_DEVICE)),BTPLAYER_ELF=$(@D)/$(TORTOS_BUILD_DIR)/btplayer) \
 		DIATOM_ELF=$(DIATOM_DIR)/build/$(TORTOS_DEVICE)/diatom \
 		CORES_DIR=$(TORTOS_CORES) \
 		VENDOR_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor) \

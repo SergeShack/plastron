@@ -1,0 +1,108 @@
+#!/bin/sh
+# Bluetooth on and off: the RTL8821CS's Bluetooth over UART1, BlueZ and
+# bluez-alsa, for TortOS's Bluetooth menu and headsets, as on the TrimUI
+# Brick. On: dbus, the chip (its driver bound, which powers it and loads its
+# firmware), hci0 up, bluetoothd and bluealsa. Off: those stopped and the
+# driver unbound, which powers the chip down and takes hci0 away, as TortOS
+# expects of off. Each daemon is found by its PID file, never by name.
+RUN=/var/run
+STATE=/var/lib/state
+U=/mnt/SDCARD/.userdata/rk3566
+DRV=/sys/bus/serial/drivers/hci_uart_h5
+CHIP=serial0-0
+BTPLAYER=/mnt/SDCARD/TortOS/btplayer
+
+# What Bluetooth keeps: the pairings (/var/lib/bluetooth) and the headsets'
+# volumes (/var/lib/bluealsa), links into $STATE. BlueZ names them by address,
+# AA:BB:..., which the card's exFAT can't hold, so they are on a small ext4
+# file on the card, made from the empty one in the image the first time.
+# Without it Bluetooth still works, keeping nothing
+state() {
+	grep -q " $STATE " /proc/mounts && return 0
+	f=$U/bluetooth.img
+	[ -f $f ] || { cp /usr/share/bluetooth/state.img $f.tmp && mv $f.tmp $f; } || return 1
+	mount -o loop,noatime -t ext4 $f $STATE &&
+		mkdir -p $STATE/bluetooth $STATE/bluealsa && return 0
+	echo "bluetooth: $f didn't mount; nothing will be kept" > /dev/kmsg
+	return 1
+}
+
+running() {
+	p=$(cat "$1" 2> /dev/null)
+	[ -n "$p" ] && [ -d "/proc/$p" ]
+}
+
+# name: the PID file's; then the command, which must stay in the foreground
+daemon() {
+	n=$1
+	shift
+	running $RUN/$n.pid && return 0
+	"$@" > /dev/null 2>&1 &
+	echo $! > $RUN/$n.pid
+}
+
+stopd() {
+	p=$(cat $RUN/$1.pid 2> /dev/null)
+	if [ -n "$p" ]; then
+		kill "$p" 2> /dev/null
+		for i in $(seq 1 20); do
+			[ -d "/proc/$p" ] || break
+			sleep 0.1
+		done
+	fi
+	rm -f $RUN/$1.pid
+}
+
+start() {
+	state
+	if ! running $RUN/dbus.pid; then
+		# /var/lib/dbus is a link to /tmp/dbus, in RAM
+		mkdir -p /run/dbus /tmp/dbus
+		[ -s /tmp/dbus/machine-id ] || dbus-uuidgen > /tmp/dbus/machine-id
+		daemon dbus dbus-daemon --system --nofork --nopidfile
+	fi
+	if [ ! -d /sys/class/bluetooth/hci0 ]; then
+		# The first time the driver loads and finds the chip itself; after
+		# an off, it is bound to it again. Either way the firmware upload
+		# takes about a second
+		if [ -d $DRV ]; then echo $CHIP > $DRV/bind; else modprobe hci_uart || return 1; fi
+		for i in $(seq 1 50); do
+			[ -d /sys/class/bluetooth/hci0 ] && break
+			sleep 0.2
+		done
+		[ -d /sys/class/bluetooth/hci0 ] || return 1
+	fi
+	hciconfig hci0 up || return 1
+	# The name a headset or a phone shows: the device's, as its device tree
+	# says it ("Anbernic RG353VS")
+	printf '[General]\nName = %s\n' "$(tr -d '\0' < /proc/device-tree/model)" > $RUN/bluetooth.conf
+	daemon bluetoothd /usr/libexec/bluetooth/bluetoothd -n -f $RUN/bluetooth.conf
+	# Its volume in software, which every headset hears. The headset's own
+	# (AVRCP's, --a2dp-volume) is the Brick's choice, but a headset may take
+	# it and not apply it: on the RG353VS one earbud pair played at full
+	# volume whatever TortOS set
+	daemon bluealsa bluealsa -p a2dp-source
+	# TortOS's btplayer, when the card has it: a headset's play, pause, next
+	# and previous for Muse, and its own volume. After bluetoothd, whose
+	# restart forgets the player it registers
+	[ -x $BTPLAYER ] && daemon btplayer $BTPLAYER
+	return 0
+}
+
+stop() {
+	stopd btplayer
+	stopd bluealsa
+	stopd bluetoothd
+	[ -e $DRV/$CHIP ] && echo $CHIP > $DRV/unbind
+	rm -f /tmp/tortos_btsink
+	# Off the card before it is unmounted
+	grep -q " $STATE " /proc/mounts && umount $STATE
+	return 0
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	*) echo "usage: $0 start|stop|restart" >&2; exit 1 ;;
+esac
