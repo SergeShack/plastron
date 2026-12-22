@@ -11,9 +11,10 @@ U=/mnt/SDCARD/.userdata/rk3566
 DRV=/sys/bus/serial/drivers/hci_uart_h5
 CHIP=serial0-0
 BTPLAYER=/mnt/SDCARD/TortOS/btplayer
+BONDS=/run/bluetooth-bonds
 
-# What Bluetooth keeps: the pairings (/var/lib/bluetooth) and the headsets'
-# volumes (/var/lib/bluealsa), links into $STATE. BlueZ names them by address,
+# What Bluetooth keeps: the pairings, a folder for each adapter, and the
+# headsets' volumes (/var/lib/bluealsa, a link into $STATE). BlueZ names them by address,
 # AA:BB:..., which the card's exFAT can't hold, so they are on a small ext4
 # file on the card, made from the empty one in the image the first time.
 # Without it Bluetooth still works, keeping nothing
@@ -73,6 +74,20 @@ start() {
 		[ -d /sys/class/bluetooth/hci0 ] || return 1
 	fi
 	hciconfig hci0 up || return 1
+	# Only this device's own pairings in /var/lib/bluetooth, which is where
+	# BlueZ and TortOS look: one card goes between an RG353VS and an RG ARC-D,
+	# each its own adapter with its own pairings, and TortOS lists every
+	# adapter's folder it finds. With both there, the RG ARC-D showed the
+	# RG353VS's headset as paired, and connected rather than paired it, which
+	# the headset refused. /var/lib/bluetooth links here (post-build.sh)
+	a=$(hciconfig hci0 | sed -n 's/.*BD Address: \([0-9A-F:]*\).*/\1/p')
+	[ -n "$a" ] || return 1
+	mkdir -p $BONDS
+	for l in $BONDS/*; do [ -L "$l" ] && [ "${l##*/}" != "$a" ] && rm -f "$l"; done
+	if grep -q " $STATE " /proc/mounts; then
+		mkdir -p $STATE/bluetooth/$a
+		ln -sfn $STATE/bluetooth/$a $BONDS/$a
+	fi
 	# The name a headset or a phone shows: the device's, as its device tree
 	# says it ("Anbernic RG353VS")
 	printf '[General]\nName = %s\n' "$(tr -d '\0' < /proc/device-tree/model)" > $RUN/bluetooth.conf

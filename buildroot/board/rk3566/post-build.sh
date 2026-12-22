@@ -18,7 +18,9 @@ find "$TARGET_DIR/lib/firmware/rtl_bt" ! -type d ! -name 'rtl8821cs_*' ! -name r
 # starts from is made here
 mkdir -p "$TARGET_DIR/var/lib/state" "$TARGET_DIR/usr/share/bluetooth"
 rm -rf "$TARGET_DIR/var/lib/bluetooth" "$TARGET_DIR/var/lib/bluealsa"
-ln -s state/bluetooth "$TARGET_DIR/var/lib/bluetooth"
+# The pairings are reached through /run, where /etc/init.d/bluetooth links
+# in this device's own adapter alone
+ln -s /run/bluetooth-bonds "$TARGET_DIR/var/lib/bluetooth"
 ln -s state/bluealsa "$TARGET_DIR/var/lib/bluealsa"
 rm -f "$TARGET_DIR/usr/share/bluetooth/state.img"
 "$HOST_DIR/sbin/mke2fs" -q -t ext4 -L bluetooth -b 1024 -m 0 -N 128 \
