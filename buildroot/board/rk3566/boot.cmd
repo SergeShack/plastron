@@ -13,8 +13,24 @@ if test "${board}" = "rk3566-anbernic-rg-arc-d"; then
 	if mmc dev 0; then true; else setenv fdtfile rockchip/rk3566-anbernic-rg-arc-s.dtb; fi
 fi
 
+# An update that was cut short is finished first. The updater marks sector 40
+# of the card (TortOS's tools/tortos-update/update.c) before it writes, and
+# clears it once all is written; while the mark is there, the root may be half
+# of one system and half of another. So the root is this partition instead, and
+# init the updater's copy on it. Anything amiss here starts the system as ever
+setenv resume 0
+if mmc dev ${devnum}; then
+	if mmc read ${fdt_addr_r} 0x28 1; then
+		# "TUPD"
+		if itest.l *${fdt_addr_r} == 0x44505554; then setenv resume 1; fi
+	fi
+fi
+
 # The kernel's log stays off the panel, where the splash plays: dmesg has it
 setenv bootargs "root=PARTUUID=35660001-02 rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tty0 panic=5 quiet loglevel=1 vt.global_cursor_default=0"
+if test "${resume}" = "1"; then
+	setenv bootargs "root=PARTUUID=35660001-01 rootfstype=vfat ro rootwait init=/tmp/tortos-update console=ttyS2,1500000 console=tty0 panic=5 quiet loglevel=1 vt.global_cursor_default=0"
+fi
 load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /Image
 load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${fdtfile}
 booti ${kernel_addr_r} - ${fdt_addr_r}

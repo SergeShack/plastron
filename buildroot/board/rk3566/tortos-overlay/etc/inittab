@@ -1,7 +1,6 @@
 # TortOS's inittab (board/tortos/rootfs-overlay/etc/inittab) for the RG353VS
-# and RG ARC-D: without what is the GKD Pixel 2's own (usbrole, gauge), with a
-# shell on the serial port, and without the updater, which is told its card by
-# a fixed name, /dev/mmcblk0: on an RG ARC-D that is the internal storage.
+# and RG ARC-D: without what is the GKD Pixel 2's own (usbrole, gauge), and
+# with a shell on the serial port.
 #
 # The picture comes first: the splash needs only /dev, which the kernel mounts
 # itself, and everything below it would otherwise run before it. There's
@@ -29,6 +28,11 @@ null::sysinit:/bin/ln -sf /proc/self/fd/2 /dev/stderr
 
 ::respawn:/usr/sbin/jackswitch
 ttyS2::respawn:/sbin/getty -L ttyS2 1500000 vt100
+
+# A TortOS update (TortOS#69): TortOS sends init SIGQUIT, and once the
+# shutdown lines below have run and everything else is killed, init replaces
+# itself with the updater, which writes the new system and restarts
+::restart:/usr/sbin/tortos-update
 
 # Busybox runs these before it kills the remaining processes, so stop them
 # here first: anything still holding a file open for writing (Mesa's shader

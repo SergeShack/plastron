@@ -30,7 +30,11 @@ TORTOS=${PLASTRON_TORTOS:-$TOP/TortOS}
 mkdir -p "$WORK" "$PLASTRON_SRC/out"
 CCACHE=$WORK/ccache
 BUILD=$PLASTRON_SRC/scripts/build.sh
+# PLASTRON_UPDATE_FEED points a development build's System Update at a release
+# served from a computer (TortOS's src/update.h). Never a release's
+FEED=${PLASTRON_UPDATE_FEED:-}
 if [ "$FLAVOR" = release ]; then
+	FEED=
 	# From nothing, and without the everyday builds' compiler cache
 	CCACHE=
 	BUILD=$PLASTRON_SRC/scripts/release.sh
@@ -43,6 +47,7 @@ env -i HOME="$HOME" USER="$(id -un)" TERM="${TERM:-dumb}" LANG=C.UTF-8 \
 	PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
 	TZ=UTC0 KBUILD_BUILD_USER=plastron KBUILD_BUILD_HOST=plastron \
 	FLAVOR="$FLAVOR" PLASTRON_SRC="$PLASTRON_SRC" PLASTRON_WORK="$WORK" \
+	PLASTRON_UPDATE_FEED="$FEED" \
 	PLASTRON_TORTOS="$TORTOS" PLASTRON_CCACHE="${PLASTRON_CCACHE-$CCACHE}" \
 	PLASTRON_DIATOM="${PLASTRON_DIATOM:-$TOP/diatom}" \
 	PLASTRON_VENDOR="${PLASTRON_VENDOR:-$TORTOS/vendor}" \

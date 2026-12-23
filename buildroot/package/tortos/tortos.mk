@@ -59,6 +59,7 @@ define TORTOS_BUILD_CMDS
 		CC="$(TARGET_CC)" SYSROOT="$(STAGING_DIR)" DEVICE=$(TORTOS_DEVICE) \
 		BUILD=$(TORTOS_BUILD_DIR) VERSION="$(TORTOS_VERSION_NUMBER)" \
 		XZ_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor)/xz-embedded \
+		$(if $(PLASTRON_UPDATE_FEED),UPDATE_FEED="$(PLASTRON_UPDATE_FEED)") \
 		$(TORTOS_BUILD_DIR)/tortos.elf $(TORTOS_BUILD_DIR)/muse \
 		$(TORTOS_UPDATER) $(TORTOS_EXTRA)
 endef
@@ -66,10 +67,7 @@ endef
 # And on the Brick and the RK3566, the ones with Bluetooth, btplayer (tools/btplayer.c): a
 # headset's play, pause, next and previous for Muse, and its own volume,
 # run from the card by /etc/init.d/bluetooth
-#
-# No updater on the RK3566 yet: it writes to /dev/mmcblk0, which on an RG
-# ARC-D is the internal storage, not the card
-TORTOS_UPDATER = $(if $(filter rk3566,$(TORTOS_DEVICE)),,$(TORTOS_BUILD_DIR)/tortos-update)
+TORTOS_UPDATER = $(TORTOS_BUILD_DIR)/tortos-update
 TORTOS_EXTRA = $(if $(filter brick rk3566,$(TORTOS_DEVICE)),$(TORTOS_BUILD_DIR)/btplayer)
 
 # TortOS runs from the card's games partition, as on the Brick, so it can be
@@ -111,12 +109,10 @@ endif
 # action (each board's inittab), and writes the system it was installed with.
 # Static, built from TortOS's mk/cross.mk with XZ Embedded from the vendor/
 # the Makefile mounts.
-ifneq ($(TORTOS_DEVICE),rk3566)
 define TORTOS_INSTALL_UPDATER
 	$(INSTALL) -D -m 0755 $(@D)/$(TORTOS_BUILD_DIR)/tortos-update $(TARGET_DIR)/usr/sbin/tortos-update
 endef
 TORTOS_POST_INSTALL_TARGET_HOOKS += TORTOS_INSTALL_UPDATER
-endif
 
 # Its start and stop, the same on both devices: copied onto the card from the
 # image when the card has no TortOS or an older one, launch.sh run, and at
