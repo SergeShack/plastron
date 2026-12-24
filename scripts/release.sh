@@ -9,7 +9,8 @@
 #
 # <device> is pixel2 or brick, and the Makefile writes SHA256SUMS over both
 # devices' files once both are built; or rk3566, one image for the RG353VS and
-# RG ARC-D, which scripts/native.sh release builds without Docker.
+# RG ARC-D, called TortikOS-v<version>-rk3566 and built without Docker by
+# scripts/native.sh release.
 #
 # Each build starts from an empty output folder of its own, never the
 # everyday build's: Buildroot never takes out a file a package stopped
@@ -28,6 +29,8 @@ rk3566) FLAVOR=rk3566-tortos BOARD=rk3566 ;;
 *) echo "release: unknown device $DEVICE (pixel2, brick or rk3566)" >&2; exit 1 ;;
 esac
 NAME=TortOS-v$VERSION-$DEVICE
+# The port's own name, as TortOS's src/name.h has it
+[ "$DEVICE" != rk3566 ] || NAME=TortikOS-v$VERSION-$DEVICE
 OUTPUT=$WORK/release-output-$DEVICE
 RELEASE=$WORK/release
 SOURCES=$OUTPUT/legal-info/sources

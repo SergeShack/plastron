@@ -58,7 +58,7 @@ start)
 	# one rather than keeping what it decided the first time
 	echo 0x0201 > bcdDevice
 	mkdir -p strings/0x409
-	echo "TortOS" > strings/0x409/manufacturer
+	echo "TortikOS" > strings/0x409/manufacturer
 	tr -d '\0' < /proc/device-tree/model > strings/0x409/product
 	# Windows needs this one: the kernel says there is a serial number as soon
 	# as there are strings, and sends an empty one if it isn't set, at which

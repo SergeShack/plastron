@@ -6,7 +6,7 @@ a minimal Linux for handhelds, built to boot fast and run
 [TortOS](https://github.com/ericreinsmidt/TortOS). It runs on the GKD
 Pixel 2 (Rockchip RK3326S, which Linux calls PX30S) and the TrimUI Brick and
 Brick Hammer (Allwinner A133), and in this fork on the Anbernic RG353VS and
-RG ARC-D (Rockchip RK3566).
+RG ARC-D (Rockchip RK3566), as [TortikOS](https://github.com/SergeShack/TortikOS).
 
 On all of them, the card is the whole system, and plastron is as little as it takes
 to boot fast and run TortOS and [diatom](https://github.com/ericreinsmidt/diatom),

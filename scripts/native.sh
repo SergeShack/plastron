@@ -57,8 +57,8 @@ env -i HOME="$HOME" USER="$(id -un)" TERM="${TERM:-dumb}" LANG=C.UTF-8 \
 if [ "$FLAVOR" = release ]; then
 	OUT=$PLASTRON_SRC/out/release
 	mkdir -p "$OUT"
-	cp "$WORK/release/TortOS-v$1-rk3566"* "$OUT/"
-	(cd "$OUT" && sha256sum TortOS-v"$1"-rk3566* > SHA256SUMS && cat SHA256SUMS)
+	cp "$WORK/release/TortikOS-v$1-rk3566"* "$OUT/"
+	(cd "$OUT" && sha256sum TortikOS-v"$1"-rk3566* > SHA256SUMS && cat SHA256SUMS)
 	exit
 fi
 
