@@ -1,0 +1,51 @@
+Subject: [PATCH] The RG353's sticks: up is up
+
+Pushed up, both sticks reported more on their Y axis, where Linux gamepads
+report less: the device tree had the two directions the wrong way round.
+
+Turning them round needs the driver put right too. It looked up the range an
+inverted axis is mirrored in by the number of its channel, not by the axis it
+is, so the left stick's Y, the third channel, was mirrored in the range of
+ABS_Z, which the sticks don't have.
+
+---
+--- a/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rg353x.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3566-anbernic-rg353x.dtsi
+@@ -40,7 +40,7 @@
+ 			reg = <2>;
+ 			abs-flat = <32>;
+ 			abs-fuzz = <32>;
+-			abs-range = <15 1023>;
++			abs-range = <1023 15>;
+ 			linux,code = <ABS_Y>;
+ 		};
+ 
+@@ -48,7 +48,7 @@
+ 			reg = <3>;
+ 			abs-flat = <32>;
+ 			abs-fuzz = <32>;
+-			abs-range = <1023 15>;
++			abs-range = <15 1023>;
+ 			linux,code = <ABS_RY>;
+ 		};
+ 	};
+--- a/drivers/input/joystick/adc-joystick.c
++++ b/drivers/input/joystick/adc-joystick.c
+@@ -45,7 +45,7 @@
+ 		if (ret < 0)
+ 			return;
+ 		if (joy->axes[i].inverted)
+-			val = adc_joystick_invert(input, i, val);
++			val = adc_joystick_invert(input, joy->axes[i].code, val);
+ 		input_report_abs(input, joy->axes[i].code, val);
+ 	}
+ 	input_sync(input);
+@@ -95,7 +95,7 @@
+ 		else
+ 			val &= GENMASK(msb, 0);
+ 		if (joy->axes[i].inverted)
+-			val = adc_joystick_invert(joy->input, i, val);
++			val = adc_joystick_invert(joy->input, joy->axes[i].code, val);
+ 		input_report_abs(joy->input, joy->axes[i].code, val);
+ 	}
+ 
