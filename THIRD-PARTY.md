@@ -107,6 +107,9 @@ Diatom's.
 - **yabanjin** at 07c4982 (GPL-2.0-or-later, with parts under licenses of
   their own), https://github.com/PitiBatou/yabanjin: the Saturn core on
   TortOS's card.
+- **PCSX ReARMed** at e18c574 (GPL-2.0-or-later),
+  https://github.com/libretro/pcsx_rearmed: the PlayStation core on TortOS's
+  card, with a patch of ours in `buildroot/package/pcsx-rearmed/`.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
   through Panfrost.
 

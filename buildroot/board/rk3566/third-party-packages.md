@@ -38,6 +38,7 @@ the boot loader and the closed parts.
 | mesa3d-px2 | 25.0.7 | MIT, SGI, Khronos | https://archive.mesa3d.org |
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
+| pcsx-rearmed | e18c57469424764a191275868fa292da5899cb42 | GPL-2.0+ | https://github.com/libretro/pcsx_rearmed/archive/e18c57469424764a191275868fa292da5899cb42 |
 | powerkey | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | sbc | 2.1 | LGPL-2.1+ (library) | https://cdn.kernel.org/pub/linux/bluetooth |

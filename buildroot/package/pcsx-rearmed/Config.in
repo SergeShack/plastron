@@ -1,0 +1,8 @@
+config BR2_PACKAGE_PCSX_REARMED
+	bool "pcsx-rearmed"
+	depends on BR2_aarch64
+	help
+	  The PlayStation core TortOS has on the RG353VS and RG ARC-D,
+	  software rendered, with an R3000A recompiler for ARM64.
+
+	  https://github.com/libretro/pcsx_rearmed

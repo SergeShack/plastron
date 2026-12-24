@@ -11,9 +11,9 @@ TORTOS_SITE_METHOD = local
 TORTOS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg sqlite alsa-lib zlib diatom
 # libdbus for btplayer, built for the devices with Bluetooth (below)
 TORTOS_DEPENDENCIES += $(if $(BR2_PACKAGE_PVR_GE8300)$(BR2_cortex_a55),dbus)
-# The Saturn core, which only the RK3566 has
-TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin)
-TORTOS_CORES = $(if $(BR2_cortex_a55),$(YABANJIN_DIR)/yabause/src/libretro)
+# The Saturn and PlayStation cores, which only the RK3566 has
+TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin pcsx-rearmed)
+TORTOS_CORES = $(if $(BR2_cortex_a55),$(YABANJIN_DIR)/yabause/src/libretro $(PCSX_REARMED_DIR))
 TORTOS_LICENSE = GPL-3.0+
 TORTOS_LICENSE_FILES = LICENSE THIRD-PARTY-LICENSES.md
 # Its source is public (github.com/ericreinsmidt/TortOS), so legal-info names
@@ -98,7 +98,7 @@ define TORTOS_INSTALL_TARGET_CMDS
 		MUSE_ELF=$(@D)/$(TORTOS_BUILD_DIR)/muse \
 		$(if $(filter rk3566,$(TORTOS_DEVICE)),BTPLAYER_ELF=$(@D)/$(TORTOS_BUILD_DIR)/btplayer) \
 		DIATOM_ELF=$(DIATOM_DIR)/build/$(TORTOS_DEVICE)/diatom \
-		CORES_DIR=$(TORTOS_CORES) \
+		CORES_DIR="$(TORTOS_CORES)" \
 		VENDOR_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor) \
 		sh $(@D)/mk/payload.sh
 endef

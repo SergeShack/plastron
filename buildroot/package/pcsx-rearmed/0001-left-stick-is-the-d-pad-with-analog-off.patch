@@ -1,0 +1,54 @@
+The left stick of a DualShock whose ANALOG light is off is the d-pad.
+
+A game made before the DualShock never turns the light on, and the stick
+would do nothing in it.
+
+--- a/frontend/libretro.c
++++ b/frontend/libretro.c
+@@ -3360,6 +3360,8 @@
+       in_keystate[port] |= 1 << 10;
+ }
+ 
++extern int padIsAnalog(unsigned int index);
++
+ static void update_input(void)
+ {
+    int i;
+@@ -3435,6 +3437,20 @@
+             in_analog_right[i][0] = axis_range_modifier(input_state_cb(i, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X), axis_bounds_modifier);
+             in_analog_right[i][1] = axis_range_modifier(input_state_cb(i, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y), axis_bounds_modifier);
+          }
++
++         // a DualShock with ANALOG off has no sticks, so the left one
++         // is the d-pad for the games that never turn it on
++         if (type == PSE_PAD_TYPE_ANALOGPAD && !padIsAnalog(i))
++         {
++            if (in_analog_left[i][0] < 0x40)
++               in_keystate[i] |= 1 << DKEY_LEFT;
++            if (in_analog_left[i][0] > 0xc0)
++               in_keystate[i] |= 1 << DKEY_RIGHT;
++            if (in_analog_left[i][1] < 0x40)
++               in_keystate[i] |= 1 << DKEY_UP;
++            if (in_analog_left[i][1] > 0xc0)
++               in_keystate[i] |= 1 << DKEY_DOWN;
++         }
+       }
+    }
+ }
+--- a/libpcsxcore/pad.c
++++ b/libpcsxcore/pad.c
+@@ -622,6 +622,14 @@
+ 	return r;
+ }
+ 
++int padIsAnalog(unsigned int index);
++
++/* Is the pad's ANALOG light on? A game turns it on itself, or never does. */
++int padIsAnalog(unsigned int index)
++{
++	return index < sizeof(g.pads) / sizeof(g.pads[0]) && g.pads[index].ds.padMode;
++}
++
+ void padChanged(void)
+ {
+ 	padReset();
