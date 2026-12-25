@@ -1,0 +1,76 @@
+Subject: [PATCH] board: anbernic: rgxx3: Function + Power starts the internal storage on the RG ARC-D
+
+--- a/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
++++ b/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
+@@ -5,6 +5,7 @@
+ 
+ #include <abuf.h>
+ #include <adc.h>
++#include <command.h>
+ #include <asm/io.h>
+ #include <display.h>
+ #include <dm.h>
+@@ -16,6 +17,8 @@
+ #include <mipi_dsi.h>
+ #include <mmc.h>
+ #include <panel.h>
++#include <power/pmic.h>
++#include <power/rk8xx_pmic.h>
+ #include <pwm.h>
+ #include <stdlib.h>
+ #include <video_bridge.h>
+@@ -529,10 +532,54 @@
+ 	return -ENODEV;
+ }
+ 
++/* Function: a key on ADC channel 0 that pulls it to ground */
++static bool rgxx3_function_held(void)
++{
++	u32 val;
++
++	return !adc_channel_single_shot("saradc@fe720000", 0, &val) && val < 256;
++}
++
++/*
++ * Function held with Power starts the RG ARC-D's own system, Android, with
++ * the card in. The SPL in its internal storage runs first and starts the
++ * U-Boot on a card that has one, so the card has to be out of its sight: the
++ * regulator behind the card's signals (vccio_sd, the PMIC's LDO5) is turned
++ * off, which outlives the reset, and the SPL goes on to its own storage.
++ * Nothing is written to the card or to the storage. If the card is seen all
++ * the same, the key is up by then and the card starts as ever.
++ */
++static void rgxx3_start_internal(void)
++{
++	struct mmc *mmc = find_mmc_device(0);
++	struct udevice *pmic;
++
++	if (!rgxx3_function_held() || rgxx3_read_board_id() != RGARCD)
++		return;
++	/* No storage: an RG ARC-S */
++	if (!mmc || mmc_init(mmc))
++		return;
++	if (pmic_get("pmic@20", &pmic))
++		return;
++
++	/* Felt, so it can be let go: 10 seconds at most */
++	startup_buzz();
++	for (int i = 0; i < 100 && rgxx3_function_held(); i++)
++		mdelay(100);
++
++	/* The high half of the register says which bits are written */
++	if (pmic_reg_write(pmic, RK817_POWER_EN2, BIT(4)))
++		return;
++	mdelay(100);
++	do_reset(NULL, 0, 0, NULL);
++}
++
+ int rk_board_late_init(void)
+ {
+ 	int ret;
+ 
++	rgxx3_start_internal();
++
+ 	ret = set_gd_value();
+ 	if (ret) {
+ 		printf("Unable to auto-detect device\n");
