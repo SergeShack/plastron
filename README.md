@@ -69,8 +69,9 @@ is on the boot partition too: a write that was cut short is finished at the
 next start (`buildroot/board/rk3566/boot.cmd`).
 
 The RG ARC-D starts from the card in TF1 with the power button, and its
-Android is left as it is: without the card it starts as before, and the image
-has no driver for the internal storage. On the RG353VS the USB port that
+Android is left as it is: it starts without the card, or with the function
+button held at power-on until the buzz, and the image has no driver for the
+internal storage. On the RG353VS the USB port that
 reaches a computer is the one marked DC.
 
 The kernel is kernel.org 7.1.2 with ROCKNIX's patches for these devices and
