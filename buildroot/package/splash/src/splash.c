@@ -302,6 +302,16 @@ int main(void)
 	drmModeRes *res = drmModeGetResources(fd);
 	drmModeConnector *conn = NULL;
 	for (int i = 0; res && i < res->count_connectors; i++) {
+		/* The panel, not a screen on HDMI, which comes first: TortOS takes
+		 * the picture there. Asked by type first, as asking the screen for
+		 * its modes takes tens of milliseconds */
+		conn = drmModeGetConnectorCurrent(fd, res->connectors[i]);
+		if (conn && conn->connector_type == DRM_MODE_CONNECTOR_HDMIA) {
+			drmModeFreeConnector(conn);
+			conn = NULL;
+			continue;
+		}
+		drmModeFreeConnector(conn);
 		conn = drmModeGetConnector(fd, res->connectors[i]);
 		if (conn && conn->connection == DRM_MODE_CONNECTED && conn->count_modes)
 			break;

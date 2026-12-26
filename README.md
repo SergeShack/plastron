@@ -63,8 +63,9 @@ is upstream.
 TortOS's first frame comes about 1.4 s after the kernel starts on the RG353VS
 and 1.8 s on the RG ARC-D. The display, sound and headphones, the buttons,
 brightness, battery and Wi-Fi work on both, and so does the USB cable as a
-network device. The RG ARC-D's touchscreen isn't used. HDMI isn't
-there. TortOS's System Update writes a new version over Wi-Fi, and its updater
+network device. The RG ARC-D's touchscreen isn't used. A screen
+plugged into HDMI takes over the picture and, if it takes sound, the sound.
+The boot logo stays on the panel. TortOS's System Update writes a new version over Wi-Fi, and its updater
 is on the boot partition too: a write that was cut short is finished at the
 next start (`buildroot/board/rk3566/boot.cmd`).
 

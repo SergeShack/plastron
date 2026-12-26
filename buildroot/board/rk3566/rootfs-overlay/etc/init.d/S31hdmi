@@ -1,0 +1,5 @@
+#!/bin/sh
+# The HDMI sound's driver, in two modules: nothing else loads modules here.
+# The RK817's is built in and its card long there by now, so that is card 0
+# and this one card 1, named HDMI, whether a screen is plugged in or not
+[ "$1" = start ] && modprobe -a dw-hdmi-i2s-audio snd-soc-hdmi-codec > /dev/null 2>&1 &
