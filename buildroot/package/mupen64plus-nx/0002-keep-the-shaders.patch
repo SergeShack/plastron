@@ -1,0 +1,17 @@
+Keep the shaders a game used for its next start.
+
+GLideN64 can write them to a file and build them all at the start, instead of
+one by one as the game first needs each, which holds it up. The option is left
+out of builds for GL ES, and off without it.
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -189,7 +189,7 @@ uint32_t txFilterIgnoreBG = 0;
+ uint32_t EnableFXAA = 0;
+ uint32_t MultiSampling = 0;
+ uint32_t EnableFragmentDepthWrite = 0;
+-uint32_t EnableShadersStorage = 0;
++uint32_t EnableShadersStorage = 1;
+ uint32_t EnableTextureCache = 0;
+ uint32_t EnableFBEmulation = 0;
+ uint32_t EnableFrameDuping = 0;
