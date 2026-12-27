@@ -1,0 +1,9 @@
+config BR2_PACKAGE_MUPEN64PLUS_NX
+	bool "mupen64plus-nx"
+	depends on BR2_aarch64
+	help
+	  The Nintendo 64 core TortOS has on the RG353VS and RG ARC-D,
+	  drawing with OpenGL ES 3 through GLideN64, with an R4300
+	  recompiler for ARM64.
+
+	  https://github.com/libretro/mupen64plus-libretro-nx

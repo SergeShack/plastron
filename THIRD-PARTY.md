@@ -110,6 +110,9 @@ Diatom's.
 - **PCSX ReARMed** at e18c574 (GPL-2.0-or-later),
   https://github.com/libretro/pcsx_rearmed: the PlayStation core on TortOS's
   card, with a patch of ours in `buildroot/package/pcsx-rearmed/`.
+- **Mupen64Plus-Next** at 8623e49 (GPL-2.0-or-later),
+  https://github.com/libretro/mupen64plus-libretro-nx: the Nintendo 64 core on
+  TortOS's card, with a patch of ours in `buildroot/package/mupen64plus-nx/`.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
   through Panfrost.
 

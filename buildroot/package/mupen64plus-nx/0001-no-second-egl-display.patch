@@ -1,0 +1,17 @@
+Leave EGL alone when the renderer is threaded.
+
+The game's thread has no display current then, only the drawing one does, so
+the check for the frontend's own display found none, and a second one was
+opened that nothing used.
+
+--- a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+@@ -78,7 +78,7 @@
+ 
+ #ifdef EGL
+ 	// A frontend that made its own display current owns it
+-	if (eglGetCurrentDisplay() == EGL_NO_DISPLAY)
++	if (!EnableThreadedRenderer && eglGetCurrentDisplay() == EGL_NO_DISPLAY)
+ 		eglInitialize(eglGetDisplay(EGL_DEFAULT_DISPLAY), nullptr, nullptr);
+ #endif // EGL
+ 

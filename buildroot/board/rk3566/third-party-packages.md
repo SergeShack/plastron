@@ -36,6 +36,7 @@ the boot loader and the closed parts.
 | linux-firmware | 20251011 | Proprietary | https://cdn.kernel.org/pub/linux/kernel/firmware |
 | linux-headers | 6.19.14 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v6.x |
 | mesa3d-px2 | 25.0.7 | MIT, SGI, Khronos | https://archive.mesa3d.org |
+| mupen64plus-nx | 8623e490a8773fcb6c10f424cebbdb0ac44e88ea | GPL-2.0+ | https://github.com/libretro/mupen64plus-libretro-nx/archive/8623e490a8773fcb6c10f424cebbdb0ac44e88ea |
 | ncurses | 6.6-20251231 | MIT with advertising clause | https://github.com/ThomasDickey/ncurses-snapshots/archive/v6_6_20251231 |
 | pcre2 | 10.47 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47 |
 | pcsx-rearmed | e18c57469424764a191275868fa292da5899cb42 | GPL-2.0+ | https://github.com/libretro/pcsx_rearmed/archive/e18c57469424764a191275868fa292da5899cb42 |
