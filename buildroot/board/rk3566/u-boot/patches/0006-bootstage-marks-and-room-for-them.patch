@@ -1,0 +1,90 @@
+Subject: [PATCH] bootstage: the board's and the boot script's marks
+
+Marks after the board's slower steps, and a command for the boot script to
+make its own, for the record U-Boot leaves in the device tree
+(CONFIG_BOOTSTAGE_FDT, /proc/device-tree/bootstage). The tree is shrunk to its
+minimum before that is written, so the shrink keeps 4 KiB spare.
+---
+diff --git a/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c b/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
+index 6d34e404..02f64d7b 100644
+--- a/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
++++ b/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
+@@ -5,6 +5,7 @@
+ 
+ #include <abuf.h>
+ #include <adc.h>
++#include <bootstage.h>
+ #include <command.h>
+ #include <cyclic.h>
+ #include <asm/io.h>
+@@ -22,6 +23,7 @@
+ #include <power/rk8xx_pmic.h>
+ #include <pwm.h>
+ #include <stdlib.h>
++#include <time.h>
+ #include <video_bridge.h>
+ 
+ DECLARE_GLOBAL_DATA_PTR;
+@@ -619,7 +621,9 @@ int rk_board_late_init(void)
+ {
+ 	int ret;
+ 
++	bootstage_mark_name(BOOTSTAGE_ID_ALLOC, "board_late");
+ 	rgxx3_start_internal();
++	bootstage_mark_name(BOOTSTAGE_ID_ALLOC, "function_key");
+ 
+ 	ret = set_gd_value();
+ 	if (ret) {
+@@ -642,6 +646,8 @@ int rk_board_late_init(void)
+ 		rg3xx_model_details[gd->board_type].board_name);
+ 	env_set("fdtfile", rg3xx_model_details[gd->board_type].fdtfile);
+ 
++	bootstage_mark_name(BOOTSTAGE_ID_ALLOC, "board_known");
++
+ 	/*
+ 	 * Skip panel detection if not needed. Warn but don't fail for
+ 	 * errors in auto-detection of the panel.
+@@ -663,6 +669,7 @@ int rk_board_late_init(void)
+ 	}
+ 
+ end:
++	bootstage_mark_name(BOOTSTAGE_ID_ALLOC, "panel_known");
+ 	/* Turn off red LED and turn on orange LED. */
+ 	writel(GPIO_WRITEMASK(GPIO_C7 | GPIO_C6 | GPIO_C5) | GPIO_C6,
+ 	       (GPIO0_BASE + GPIO_SWPORT_DR_H));
+@@ -829,3 +836,21 @@ int board_fit_config_name_match(const char *name)
+ 
+ 	return -ENXIO;
+ }
++
++/* The boot script's own marks in U-Boot's record of its timings, which Linux
++ * has in /proc/device-tree/bootstage */
++static int do_bootmark(struct cmd_tbl *cmdtp, int flag, int argc,
++		       char *const argv[])
++{
++	char *name;
++
++	if (argc != 2)
++		return CMD_RET_USAGE;
++	name = strdup(argv[1]);
++	if (name)
++		bootstage_mark_name(BOOTSTAGE_ID_ALLOC, name);
++	return CMD_RET_SUCCESS;
++}
++
++U_BOOT_CMD(bootmark, 2, 0, do_bootmark, "note the time in the bootstage record",
++	   "name");
+diff --git a/boot/image-fdt.c b/boot/image-fdt.c
+index 3f0ac54f..2873bdb2 100644
+--- a/boot/image-fdt.c
++++ b/boot/image-fdt.c
+@@ -693,7 +693,8 @@ int image_setup_libfdt(struct bootm_headers *images, void *blob, bool lmb)
+ 	if (CONFIG_IS_ENABLED(LMB) && lmb)
+ 		lmb_free(map_to_sysmem(blob), fdt_totalsize(blob), LMB_NONE);
+ 
+-	ret = fdt_shrink_to_minimum(blob, 0);
++	/* Room for the bootstage record, which is added after this */
++	ret = fdt_shrink_to_minimum(blob, CONFIG_IS_ENABLED(BOOTSTAGE_FDT) ? 4096 : 0);
+ 	if (ret < 0)
+ 		goto err;
+ 	of_size = ret;

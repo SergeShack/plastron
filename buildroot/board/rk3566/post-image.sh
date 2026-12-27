@@ -4,6 +4,9 @@
 set -eu
 BOARD_DIR=$(dirname "$0")
 cp "$BOARD_DIR/bootloader/u-boot-rk3566.bin" "$BINARIES_DIR/"
+# The kernel LZ4-compressed too, which boot.cmd starts; Image stays beside it,
+# the fallback
+"$HOST_DIR/bin/lz4" -9 -f -q --no-frame-crc "$BINARIES_DIR/Image" "$BINARIES_DIR/Image.lz4"
 # The updater beside the kernel too, from the root TortOS put it on. The base
 # system has none
 CFG=$BUILD_DIR/genimage-rk3566.cfg

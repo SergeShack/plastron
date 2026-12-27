@@ -1,0 +1,96 @@
+Subject: [PATCH] board: anbernic: rgxx3: start while the buzz goes on
+
+U-Boot waited 200 ms for the buzz at power-on to end. It is ended by a cyclic
+function now, while the boot goes on; the wait for the card's data runs those.
+---
+diff --git a/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c b/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
+index f14c94e7..6d34e404 100644
+--- a/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
++++ b/board/anbernic/rgxx3_rk3566/rgxx3-rk3566.c
+@@ -6,6 +6,7 @@
+ #include <abuf.h>
+ #include <adc.h>
+ #include <command.h>
++#include <cyclic.h>
+ #include <asm/io.h>
+ #include <display.h>
+ #include <dm.h>
+@@ -246,6 +247,46 @@ void __maybe_unused startup_buzz(void)
+ 	pwm_set_enable(dev, 0, 0);
+ }
+ 
++/*
++ * The same buzz at a normal start, but without waiting for it: a cyclic
++ * function ends it 200 ms later, while the kernel is read from the card. If
++ * that is over sooner, it ends just before the kernel starts.
++ */
++static struct udevice *buzz_pwm;
++static ulong buzz_start;
++static struct cyclic_info buzz_cyclic;
++
++static void buzz_end(void)
++{
++	if (!buzz_pwm)
++		return;
++	pwm_set_enable(buzz_pwm, 0, 0);
++	buzz_pwm = NULL;
++	cyclic_unregister(&buzz_cyclic);
++}
++
++static void buzz_check(struct cyclic_info *c)
++{
++	if (get_timer(buzz_start) >= 200)
++		buzz_end();
++}
++
++static void startup_buzz_begin(void)
++{
++	if (uclass_get_device_by_name(UCLASS_PWM, "pwm@fe6e0010", &buzz_pwm)) {
++		buzz_pwm = NULL;
++		return;
++	}
++	pwm_set_enable(buzz_pwm, 0, 1);
++	buzz_start = get_timer(0);
++	cyclic_register(&buzz_cyclic, buzz_check, 10 * 1000, "buzz");
++}
++
++void board_quiesce_devices(void)
++{
++	buzz_end();
++}
++
+ /*
+  * Provide the bare minimum to identify the panel for the RG353
+  * series. Since we don't have a working framebuffer device, no
+@@ -626,7 +667,7 @@ end:
+ 	writel(GPIO_WRITEMASK(GPIO_C7 | GPIO_C6 | GPIO_C5) | GPIO_C6,
+ 	       (GPIO0_BASE + GPIO_SWPORT_DR_H));
+ 
+-	startup_buzz();
++	startup_buzz_begin();
+ 
+ 	return 0;
+ }
+diff --git a/drivers/mmc/dw_mmc.c b/drivers/mmc/dw_mmc.c
+index d9c05b22..222ebbca 100644
+--- a/drivers/mmc/dw_mmc.c
++++ b/drivers/mmc/dw_mmc.c
+@@ -14,6 +14,7 @@
+ #include <mmc.h>
+ #include <dwmmc.h>
+ #include <wait_bit.h>
++#include <watchdog.h>
+ #include <asm/cache.h>
+ #include <linux/delay.h>
+ #include <power/regulator.h>
+@@ -292,6 +293,10 @@ static int dwmci_data_transfer(struct dwmci_host *host, struct mmc_data *data)
+ 			break;
+ 		}
+ 
++		/* The kernel is read in one go: let cyclic functions run */
++		if (!host->fifo_mode)
++			schedule();
++
+ 		/* Check for timeout */
+ 		if (get_timer(start) > timeout) {
+ 			debug("%s: Timeout waiting for data!\n", __func__);

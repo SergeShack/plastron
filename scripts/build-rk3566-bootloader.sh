@@ -1,7 +1,7 @@
 #!/bin/sh
 # The RG353VS's and RG ARC-D's boot loader: mainline U-Boot (its
 # anbernic-rgxx3-rk3566 board, which finds out the device and the panel, with
-# board/rk3566/u-boot/patches), TF-A's BL31 for the RK3568 at the commit the
+# board/rk3566/u-boot), TF-A's BL31 for the RK3568 at the commit the
 # Pixel 2's uses, and Rockchip's prebuilt DDR init from rkbin. Into
 # buildroot/board/rk3566/bootloader/u-boot-rk3566.bin, for sector 64 of the
 # card. Built with Buildroot's cross-compiler, or CROSS_COMPILE.
@@ -49,11 +49,12 @@ make -s -C "$B/tf-a" -j"$(nproc)" PLAT=rk3568 DEBUG=0 CC="$TFA_CC" \
 cd "$B/u-boot"
 for p in "$BOARD"/u-boot/patches/*.patch; do patch -p1 -s --batch < "$p"; done
 make -s anbernic-rgxx3-rk3566_defconfig
-# At 0xa00000, where Rockchip's own SPL starts whatever U-Boot it has loaded.
-# On the RG ARC-D that SPL, in the internal storage, runs before the card's
-sed -i 's/^CONFIG_TEXT_BASE=.*/CONFIG_TEXT_BASE=0x00a00000/' .config
+scripts/kconfig/merge_config.sh -m .config "$BOARD/u-boot/rk3566.config" >/dev/null
 make -s olddefconfig
-grep -q '^CONFIG_TEXT_BASE=0x00a00000$' .config
+# Every line of it has to have been taken
+grep '^CONFIG_' "$BOARD/u-boot/rk3566.config" | while IFS= read -r l; do
+	grep -qxF -- "$l" .config || { echo "U-Boot's config refused $l" >&2; exit 1; }
+done
 make -s -j"$(nproc)" BL31="$B/tf-a/build/rk3568/release/bl31/bl31.elf" \
 	ROCKCHIP_TPL="$WORK/dl/$(basename $DDR)"
 

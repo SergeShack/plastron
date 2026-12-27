@@ -77,7 +77,9 @@ reaches a computer is the one marked DC.
 
 The kernel is kernel.org 7.1.2 with ROCKNIX's patches for these devices and
 our own. The boot loader is mainline U-Boot and TF-A's BL31, built from source
-by `scripts/build-rk3566-bootloader.sh`, with Rockchip's prebuilt DDR init.
+by `scripts/build-rk3566-bootloader.sh`, with Rockchip's prebuilt DDR init. It
+starts the card without a wait, from an LZ4-compressed kernel with the plain one
+as the fallback, and leaves its timings in `/proc/device-tree/bootstage`.
 
 These build on a Linux computer, without Docker, with TortOS and diatom
 checked out beside this repository and the packages `docker/Dockerfile` lists:

@@ -31,7 +31,20 @@ setenv bootargs "root=PARTUUID=35660001-02 rootfstype=squashfs ro rootwait conso
 if test "${resume}" = "1"; then
 	setenv bootargs "root=PARTUUID=35660001-01 rootfstype=vfat ro rootwait init=/tmp/tortos-update console=ttyS2,1500000 console=tty0 panic=5 quiet loglevel=1 vt.global_cursor_default=0"
 fi
-load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /Image
+# The kernel LZ4-compressed, about half the size to read, unpacked straight to
+# where it runs (U-Boot patch 0004 makes that quick). The plain Image if either
+# step fails. bootmark is our U-Boot's own (patch 0006): the times are in
+# /proc/device-tree/bootstage
+bootmark script
+setenv kernel plain
+if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_comp_addr_r} /Image.lz4; then
+	bootmark kernel_read
+	if unlz4 ${kernel_comp_addr_r} ${kernel_addr_r} 0x2000000; then setenv kernel lz4; fi
+fi
+if test "${kernel}" = "plain"; then
+	load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /Image
+fi
+bootmark kernel_${kernel}
 load ${devtype} ${devnum}:${distro_bootpart} ${fdt_addr_r} /${fdtfile}
 booti ${kernel_addr_r} - ${fdt_addr_r}
 
