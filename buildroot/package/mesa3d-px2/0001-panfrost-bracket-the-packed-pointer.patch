@@ -1,0 +1,23 @@
+panfrost: brackets around dst in pan_cast_and_pack
+
+pan_cast_and_pack(p + 16, T, cfg) became (T *)p + 16, 16 records and not 16
+bytes. pan_preload_emit_varying_buffer writes its empty second descriptor that
+way, 256 bytes past the block and, when the block is the last in its 64 KB
+buffer, past the buffer: SIGSEGV in a Nintendo 64 game, 2026-12-29. Mesa's main
+branch has the same brackets.
+
+--- a/src/panfrost/lib/genxml/pan_pack_helpers.h
++++ b/src/panfrost/lib/genxml/pan_pack_helpers.h
+@@ -98,10 +98,10 @@
+         }))
+ 
+ #define pan_cast_and_pack(dst, T, name)                                        \
+-   pan_pack((PREFIX2(T, PACKED_T) *)dst, T, name)
++   pan_pack((PREFIX2(T, PACKED_T) *)(dst), T, name)
+ 
+ #define pan_cast_and_pack_nodefaults(dst, T, name)                             \
+-   pan_pack_nodefaults((PREFIX2(T, PACKED_T) *)dst, T, name)
++   pan_pack_nodefaults((PREFIX2(T, PACKED_T) *)(dst), T, name)
+ 
+ #define pan_unpack(src, T, name)                                               \
+    UNUSED struct PREFIX1(T) name;                                              \
