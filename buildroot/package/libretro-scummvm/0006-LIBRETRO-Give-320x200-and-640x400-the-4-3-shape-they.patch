@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SergeShack <44861737+SergeShack@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 19:04:59 +0000
+Subject: [PATCH] LIBRETRO: Give 320x200 and 640x400 the 4:3 shape they had
+
+---
+ backends/platform/libretro/src/libretro-core.cpp | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/backends/platform/libretro/src/libretro-core.cpp b/backends/platform/libretro/src/libretro-core.cpp
+index 2673eeaa..8a73298e 100644
+--- a/backends/platform/libretro/src/libretro-core.cpp
++++ b/backends/platform/libretro/src/libretro-core.cpp
+@@ -915,6 +915,9 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
+ 	info->geometry.max_width = max_width;
+ 	info->geometry.max_height = max_height;
+ 	info->geometry.aspect_ratio = (float)base_width / (float)base_height;
++	/* These filled a 4:3 screen, with pixels taller than they are wide */
++	if ((base_width == 320 && base_height == 200) || (base_width == 640 && base_height == 400))
++		info->geometry.aspect_ratio = 4.0f / 3.0f;
+ 	info->timing.fps = frame_rate;
+ 	info->timing.sample_rate = sample_rate;
+ }

@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SergeShack <44861737+SergeShack@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:54:00 +0000
+Subject: [PATCH] LIBRETRO: Stop the clock while the frontend's menu is open
+
+---
+ .../platform/libretro/include/libretro-os.h   |  1 +
+ .../platform/libretro/src/libretro-core.cpp   | 19 +++++++++++++++++++
+ 2 files changed, 20 insertions(+)
+
+diff --git a/backends/platform/libretro/include/libretro-os.h b/backends/platform/libretro/include/libretro-os.h
+index 2f42edb3..89e57cb0 100644
+--- a/backends/platform/libretro/include/libretro-os.h
++++ b/backends/platform/libretro/include/libretro-os.h
+@@ -106,6 +106,7 @@ public:
+ 	void delayMillis(uint msecs) override;
+ 	Common::MutexInternal *createMutex(void) override;
+ 	void requestQuit(void);
++	void skipTime(uint32 msecs) { _startTime += msecs; }
+ 	void resetQuit(void);
+ 	void setMousePosition(int x, int y);
+ 
+diff --git a/backends/platform/libretro/src/libretro-core.cpp b/backends/platform/libretro/src/libretro-core.cpp
+index d74ee96f..2673eeaa 100644
+--- a/backends/platform/libretro/src/libretro-core.cpp
++++ b/backends/platform/libretro/src/libretro-core.cpp
+@@ -1246,7 +1246,24 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
+ 	return false;
+ }
+ 
++/* The frontend's menu stops the game, and the game's clock should not run on
++ * under it: whatever was on the screen for a time would be gone after. */
++static retro_time_t last_run_usec = 0; // when the last retro_run() ended
++
++static void skip_pause(void) {
++	const retro_time_t pause_min = 100000;
++	retro_time_t gap = cpu_features_get_time_usec() - last_run_usec;
++
++	if (last_run_usec && gap > pause_min) {
++		LIBRETRO_G_SYSTEM->skipTime((uint32)(gap / 1000));
++		audio_last_time_usec += gap;
++	}
++}
++
+ void retro_run(void) {
++	if (g_system)
++		skip_pause();
++
+ 	/* Settings change is covered by RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK
+ 	except in case of core options reset to defaults, for which the following call is needed*/
+ 	retro_update_options_display();
+@@ -1322,10 +1339,12 @@ void retro_run(void) {
+ 	}
+ 
+ 	retro_midi_queue_drain();
++	last_run_usec = cpu_features_get_time_usec();
+ }
+ 
+ void retro_unload_game(void) {
+ 	close_emu_thread();
++	last_run_usec = 0;
+ }
+ 
+ void retro_reset(void) {

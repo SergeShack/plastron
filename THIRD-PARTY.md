@@ -57,6 +57,10 @@ Diatom's.
   build time.
 - **PicoDrive** at dbdec26 (its own license, which forbids commercial use),
   https://github.com/libretro/picodrive: the Sega 32X core on TortOS's card.
+- **ScummVM** v2026.4.0 (GPL-3.0-or-later, with parts and data files under
+  licenses of their own), https://github.com/scummvm/scummvm, with
+  libretro-deps at bab7d25 and libretro-common at 879c8d5 from
+  https://github.com/libretro: the ScummVM core on TortOS's card.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
   through Panfrost.
 

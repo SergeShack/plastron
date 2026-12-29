@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SergeShack <44861737+SergeShack@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:54:00 +0000
+Subject: [PATCH] LIBRETRO: Refuse a folder with no known game
+
+Instead of opening ScummVM's own list of games.
+---
+ backends/platform/libretro/src/libretro-core.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/backends/platform/libretro/src/libretro-core.cpp b/backends/platform/libretro/src/libretro-core.cpp
+index 4d76742c..d74ee96f 100644
+--- a/backends/platform/libretro/src/libretro-core.cpp
++++ b/backends/platform/libretro/src/libretro-core.cpp
+@@ -1221,11 +1221,12 @@ bool retro_load_game(const struct retro_game_info *game) {
+ 		case TEST_GAME_KO_MULTIPLE_RESULTS:
+ 			retro_log_cb(RETRO_LOG_WARN, "[scummvm] Multiple targets found for '%s' in scummvm.ini\n", target_id);
+ 			retro_osd_notification("Multiple targets found", RETRO_LOG_WARN);
+-			break;
++			return false;
+ 		case TEST_GAME_KO_NOT_FOUND:
+ 		default:
+ 			retro_log_cb(RETRO_LOG_WARN, "[scummvm] Game not found. Check path and content of '%s'\n", game->path);
+ 			retro_osd_notification("Game not found", RETRO_LOG_ERROR);
++			return false;
+ 		}
+ 
+ 		parse_command_params(buffer);

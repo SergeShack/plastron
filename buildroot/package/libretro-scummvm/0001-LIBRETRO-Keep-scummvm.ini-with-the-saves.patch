@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SergeShack <44861737+SergeShack@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 18:53:59 +0000
+Subject: [PATCH] LIBRETRO: Keep scummvm.ini with the saves
+
+The system folder holds the data files, which an update replaces.
+---
+ backends/platform/libretro/src/libretro-os-utils.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/backends/platform/libretro/src/libretro-os-utils.cpp b/backends/platform/libretro/src/libretro-os-utils.cpp
+index bbcc300e..59be14ce 100644
+--- a/backends/platform/libretro/src/libretro-os-utils.cpp
++++ b/backends/platform/libretro/src/libretro-os-utils.cpp
+@@ -66,10 +66,12 @@ void OSystem_libretro::getTimeAndDate(TimeDate &t, bool skipRecord) const {
+ }
+ 
+ Common::Path OSystem_libretro::getDefaultConfigFileName() {
+-	if (s_systemDir.empty())
++	const Common::String &dir = s_saveDir.empty() ? s_systemDir : s_saveDir;
++
++	if (dir.empty())
+ 		return Common::Path("scummvm.ini");
+ 	else
+-		return Common::Path(s_systemDir).appendComponent("scummvm.ini");
++		return Common::Path(dir).appendComponent("scummvm.ini");
+ }
+ 
+ void OSystem_libretro::logMessage(LogMessageType::Type type, const char *message) {

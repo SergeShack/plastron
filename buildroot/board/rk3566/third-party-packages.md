@@ -30,6 +30,7 @@ the boot loader and the closed parts.
 | libopenssl | 3.6.2 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.6.2 |
 | libpng | 1.6.58 | Libpng-2.0 | https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58 |
 | libpthread-stubs | 0.5 | MIT | http://xcb.freedesktop.org/dist |
+| libretro-scummvm | v2026.4.0 | GPL-3.0+ | https://github.com/scummvm/scummvm/archive/v2026.4.0 |
 | libxcrypt | 4.5.2 | LGPL-2.1+ | https://github.com/besser82/libxcrypt/releases/download/v4.5.2 |
 | libzlib | 1.3.2 | Zlib | https://www.zlib.net |
 | linux | 7.1.2 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v7.x |

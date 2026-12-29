@@ -1,0 +1,10 @@
+config BR2_PACKAGE_LIBRETRO_SCUMMVM
+	bool "libretro-scummvm"
+	depends on BR2_aarch64
+	depends on BR2_INSTALL_LIBSTDCPP
+	help
+	  ScummVM as a libretro core, for TortOS on the RG353VS and
+	  RG ARC-D. Buildroot's own scummvm package is the program that
+	  runs by itself.
+
+	  https://www.scummvm.org

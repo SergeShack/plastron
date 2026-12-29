@@ -11,10 +11,11 @@ TORTOS_SITE_METHOD = local
 TORTOS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg sqlite alsa-lib zlib diatom
 # libdbus for btplayer, built for the devices with Bluetooth (below)
 TORTOS_DEPENDENCIES += $(if $(BR2_PACKAGE_PVR_GE8300)$(BR2_cortex_a55),dbus)
-# The Saturn, PlayStation, Nintendo 64 and Sega 32X cores, which only the RK3566 has
-TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin pcsx-rearmed mupen64plus-nx picodrive)
+# The Saturn, PlayStation, Nintendo 64, Sega 32X and ScummVM cores, which only the RK3566 has
+TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin pcsx-rearmed mupen64plus-nx picodrive libretro-scummvm)
 TORTOS_CORES = $(if $(BR2_cortex_a55),$(YABANJIN_DIR)/yabause/src/libretro \
-	$(PCSX_REARMED_DIR) $(MUPEN64PLUS_NX_DIR) $(PICODRIVE_DIR))
+	$(PCSX_REARMED_DIR) $(MUPEN64PLUS_NX_DIR) $(PICODRIVE_DIR) \
+	$(LIBRETRO_SCUMMVM_DIR)/card)
 TORTOS_LICENSE = GPL-3.0+
 TORTOS_LICENSE_FILES = LICENSE THIRD-PARTY-LICENSES.md
 # Its source is public (github.com/ericreinsmidt/TortOS), so legal-info names
