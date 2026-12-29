@@ -55,6 +55,8 @@ Diatom's.
   (`rk3326_miniloader_v1.40.bin`), which start the Pixel 2 before U-Boot.
   Closed, and redistributed as rkbin allows. Its packing tools run only at
   build time.
+- **PicoDrive** at dbdec26 (its own license, which forbids commercial use),
+  https://github.com/libretro/picodrive: the Sega 32X core on TortOS's card.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
   through Panfrost.
 

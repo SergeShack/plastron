@@ -1,0 +1,8 @@
+config BR2_PACKAGE_PICODRIVE
+	bool "picodrive"
+	depends on BR2_aarch64
+	help
+	  The Sega 32X core TortOS has on the RG353VS and RG ARC-D, with an
+	  SH-2 recompiler for ARM64.
+
+	  https://github.com/libretro/picodrive
