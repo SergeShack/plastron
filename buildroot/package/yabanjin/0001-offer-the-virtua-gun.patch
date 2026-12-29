@@ -1,0 +1,315 @@
+Offer the Virtua Gun as a controller, aimed by the frontend's light gun
+
+The core had a gun's parts, but no way to choose one. It is aimed at a place
+in the picture, not moved like a mouse; the counters are latched on the line it
+points at, with the SCU's PAD interrupt, and not at all when it points away
+from the screen; and its port reads as the trigger and Start are now. How the
+port and the latch behave is as in Mednafen. A save state is as it was.
+
+diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+index b5c3c32..8213b9e 100644
+--- a/yabause/src/libretro/libretro.c
++++ b/yabause/src/libretro/libretro.c
+@@ -107,6 +107,7 @@ static int pad_type[12] = {RETRO_DEVICE_NONE,};
+  * Sega's standards (ST-151) number them. Port 1's option: 0 off, 1 on, -1 Auto */
+ static int multitap[2] = {0,0};
+ static int multitap_port1 = -1;
++static PerGun_struct *guns[2];   /* the gun in each port, or NULL */
+ static unsigned players = 2;
+ static bool all_devices_ready = false;
+ 
+@@ -150,22 +151,23 @@ void retro_set_environment(retro_environment_t cb)
+        { "Saturn 3D Pad", RETRO_DEVICE_3DPAD },
+        { "Saturn Wheel", RETRO_DEVICE_WHEEL },
+        { "Saturn Mouse", RETRO_DEVICE_MOUSE },
++       { "Saturn Gun", RETRO_DEVICE_LIGHTGUN },
+        { "None", RETRO_DEVICE_NONE },
+    };
+ 
+    static const struct retro_controller_info ports[] = {
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
+-      { peripherals, 5 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
++      { peripherals, 6 },
+       { NULL, 0 },
+    };
+ 
+@@ -340,12 +342,15 @@ int YuiInputInit(void)
+    PortData_struct* portdata = NULL;
+ 
+    /* a player on each port, or six on one with a 6Player; port 1's first */
+-   const unsigned on_port1 = multitap[0] ? 6 : 1;
++   /* a gun is in the port itself, not in a 6Player */
++   const int tap1 = multitap[0] && pad_type[0] != RETRO_DEVICE_LIGHTGUN;
++   const unsigned on_port1 = tap1 ? 6 : 1;
+    const unsigned on_port2 = multitap[1] ? 6 : 1;
+ 
+    players = on_port1 + on_port2;
++   guns[0] = guns[1] = NULL;
+    PerPortReset();
+-   if (multitap[0])
++   if (tap1)
+       PerMultitapAdd(&PORTDATA1);
+    if (multitap[1])
+       PerMultitapAdd(&PORTDATA2);
+@@ -377,6 +382,13 @@ int YuiInputInit(void)
+             for(j = PERMOUSE_LEFT; j <= PERMOUSE_START; j++)
+                PerSetKey((i << 8) + j, j, mousebits);
+             break;
++         case RETRO_DEVICE_LIGHTGUN:
++            if (portdata->data[0] == 0xF0)
++            {
++               guns[portdata == &PORTDATA2] = (PerGun_struct *)PerAddPeripheral(portdata, PERGUN);
++               break;
++            }
++            /* fall through: not in a multitap */
+          case RETRO_DEVICE_JOYPAD:
+          default:
+             controller = (void*)PerPadAdd(portdata);
+@@ -401,6 +413,35 @@ static int input_state_cb_wrapper(unsigned port, unsigned device, unsigned index
+       return input_state_cb(port, device, index, id);
+ }
+ 
++/* The gun in each port. It points at a place in the picture, whose dots and
++   lines are the game's now, and shoots beside the screen for a reload. */
++static void update_gun(unsigned port, PerGun_struct *gun)
++{
++   const int width  = (Vdp2Regs->TVMD & 1) ? 352 : 320;
++   const int height = Vdp2DisplayLines(Vdp2Regs->TVMD);
++   const int reload = input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_RELOAD);
++
++   if (!gun)
++      return;
++   if (reload || input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN))
++      PerGunAim(gun, -1, -1);
++   else
++   {
++      const int x = input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X);
++      const int y = input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y);
++
++      PerGunAim(gun, (x + 0x7FFF) * (width - 1) / 0xFFFE, (y + 0x7FFF) * (height - 1) / 0xFFFE);
++   }
++   if (reload || input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_TRIGGER))
++      PerGunTriggerPressed(gun);
++   else
++      PerGunTriggerReleased(gun);
++   if (input_state_cb(port, RETRO_DEVICE_LIGHTGUN, 0, RETRO_DEVICE_ID_LIGHTGUN_START))
++      PerGunStartPressed(gun);
++   else
++      PerGunStartReleased(gun);
++}
++
+ static int PERLIBRETROHandleEvents(void)
+ {
+    unsigned i = 0;
+@@ -556,6 +597,10 @@ static int PERLIBRETROHandleEvents(void)
+                PerMouseMove(mousebits, dispx, -dispy);
+                break;
+ 
++            case RETRO_DEVICE_LIGHTGUN:
++               update_gun(i, guns[i >= players - (multitap[1] ? 6 : 1)]);
++               break;
++
+             default:
+                break;
+          }
+diff --git a/yabause/src/peripheral.c b/yabause/src/peripheral.c
+index 645f944..5a3c8dd 100644
+--- a/yabause/src/peripheral.c
++++ b/yabause/src/peripheral.c
+@@ -549,6 +549,27 @@ void PerGunMove(PerGun_struct * gun, s32 dispx, s32 dispy)
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
++void PerGunAim(PerGun_struct * gun, s32 x, s32 y)
++{
++   if (x < 0)
++      x = y = 0xFFFF;
++   gun->gunbits[1] = x >> 8;
++   gun->gunbits[2] = x;
++   gun->gunbits[3] = y >> 8;
++   gun->gunbits[4] = y;
++}
++
++//////////////////////////////////////////////////////////////////////////////
++
++PerGun_struct * PerGunIn(PortData_struct * port)
++{
++   if (port->data[0] != 0xA0 || port->data[1] != PERGUN)
++      return NULL;
++   return (PerGun_struct *)(port->data + 1);
++}
++
++//////////////////////////////////////////////////////////////////////////////
++
+ void * PerAddPeripheral(PortData_struct *port, int perid)
+ {
+    int pernum = port->data[0] & 0xF;
+diff --git a/yabause/src/peripheral.h b/yabause/src/peripheral.h
+index 9be6492..5a7e5b2 100644
+--- a/yabause/src/peripheral.h
++++ b/yabause/src/peripheral.h
+@@ -252,6 +252,13 @@ void PerGunStartReleased(PerGun_struct * gun);
+ 
+ void PerGunMove(PerGun_struct * gun, s32 dispx, s32 dispy);
+ 
++/** @brief Points the gun at a dot of the picture, in the 320 or 352 dots of a
++ * line and the lines of a field, or away from the screen when x is negative. */
++void PerGunAim(PerGun_struct * gun, s32 x, s32 y);
++
++/** @brief The gun alone in a port, or NULL */
++PerGun_struct * PerGunIn(PortData_struct * port);
++
+ /** @} */
+ 
+ /** @} */
+diff --git a/yabause/src/scu.c b/yabause/src/scu.c
+index fe9dca5..93b2207 100644
+--- a/yabause/src/scu.c
++++ b/yabause/src/scu.c
+@@ -3257,6 +3257,12 @@ void ScuSendSystemManager(void) {
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
++void ScuSendPad(void) {
++   SendInterrupt(0x48, 0x8, 0x0100, 0x00000100);
++}
++
++//////////////////////////////////////////////////////////////////////////////
++
+ void ScuSendLevel2DMAEnd(void) {
+    SendInterrupt(0x49, 0x6, 0x0200, 0x00000200);
+ }
+diff --git a/yabause/src/scu.h b/yabause/src/scu.h
+index 64df46d..7492635 100644
+--- a/yabause/src/scu.h
++++ b/yabause/src/scu.h
+@@ -284,6 +284,7 @@ void ScuSendTimer1(void);
+ void ScuSendDSPEnd(void);
+ void ScuSendSoundRequest(void);
+ void ScuSendSystemManager(void);
++void ScuSendPad(void);
+ void ScuSendLevel2DMAEnd(void);
+ void ScuSendLevel1DMAEnd(void);
+ void ScuSendLevel0DMAEnd(void);
+diff --git a/yabause/src/smpc.c b/yabause/src/smpc.c
+index 9896664..dd40a8b 100644
+--- a/yabause/src/smpc.c
++++ b/yabause/src/smpc.c
+@@ -585,6 +585,21 @@ u8 FASTCALL SmpcReadByte(SH2_struct *sh, u32 addr) {
+       int port = addr == 0x77;
+       SmpcRegs->PDR[port] = StvSmpcPort(port, stv_pdr_out[port], SmpcRegs->DDR[port]);
+    }
++   else if (addr == 0x75 || addr == 0x77)
++   {
++      /* A gun's lines are read as they are now: its trigger and Start on the
++         ones that are inputs, and what the game wrote on its outputs
++         (Mednafen). A game may never write to a port of inputs */
++      const int port = addr == 0x77;
++      const PerGun_struct *gun = PerGunIn(port ? &PORTDATA2 : &PORTDATA1);
++
++      if (gun)
++      {
++         const u8 out = SmpcRegs->DDR[port] & 0x7F;
++
++         return (SmpcRegs->PDR[port] & (out | 0x80)) | (gun->gunbits[0] & ~out & 0x7C);
++      }
++   }
+    return SmpcRegsT[addr >> 1];
+ }
+ 
+@@ -716,6 +731,10 @@ void FASTCALL SmpcWriteByte(SH2_struct *sh, u32 addr, u8 val) {
+       return;
+    }
+ 
++   if (((addr == 0x75 || addr == 0x79) && PerGunIn(&PORTDATA1)) ||
++       ((addr == 0x77 || addr == 0x7B) && PerGunIn(&PORTDATA2)))
++      return;   /* kept as written: see SmpcReadByte */
++
+    switch(addr) {
+       case 0x01: // Maybe an INTBACK continue/break request
+          if (SmpcInternalVars->intback)
+diff --git a/yabause/src/vdp2.c b/yabause/src/vdp2.c
+index 64545e7..df7de7c 100644
+--- a/yabause/src/vdp2.c
++++ b/yabause/src/vdp2.c
+@@ -548,6 +548,8 @@ static int vdp2_frame_start_deferred;
+ static void Vdp2FrameStart(int hidden_frames);
+ static int Vdp2PictureSkipped(void);
+ 
++static void Vdp2GunLine(void);
++
+ #ifdef YAB_PROFILE
+ void Vdp2HBlankINBody(void);
+ void Vdp2HBlankIN(void) { YAB_PROF_BEGIN(PROF_HBLANK); Vdp2HBlankINBody(); YAB_PROF_END(PROF_HBLANK); }
+@@ -569,6 +571,7 @@ void Vdp2HBlankIN(void) {
+    vdp1time_lines++;
+    if (vdp1time_inflight) Vdp1TimeLine();
+    Vdp2Regs->TVSTAT |= 0x0004;
++   Vdp2GunLine();
+    ScuSendHBlankIN();
+ 
+    if (yabsys.IsSSH2Running)
+@@ -1235,13 +1238,36 @@ void Vdp2VBlankOUT(void) {
+ #ifdef SH2_DYNAREC
+    { void DynarecCacheTick(void); DynarecCacheTick(); }
+ #endif
+-   
+-   if (Vdp2Regs->EXTEN & 0x200) // Should be revised for accuracy(should occur only occur on the line it happens at, etc.)
++}
++
++//////////////////////////////////////////////////////////////////////////////
++
++/* A gun sees the beam on the line it points at, which latches the counters if
++   the game has that on, and is the SCU's PAD interrupt (Mednafen). One that
++   points away from the screen sees nothing. */
++static void Vdp2GunLine(void)
++{
++   int port;
++
++   for (port = 0; port < 2; port++)
+    {
+-      // Only Latch if EXLTEN is enabled
+-      if (SmpcRegs->EXLE & 0x1)
+-         Vdp2SendExternalLatch((PORTDATA1.data[3]<<8)|PORTDATA1.data[4], (PORTDATA1.data[5]<<8)|PORTDATA1.data[6]);
+-	}
++      const PerGun_struct *gun = PerGunIn(port ? &PORTDATA2 : &PORTDATA1);
++      int x, y;
++
++      if (!gun || !(SmpcRegs->EXLE & (1 << port)))
++         continue;
++      x = (gun->gunbits[1] << 8) | gun->gunbits[2];
++      y = (gun->gunbits[3] << 8) | gun->gunbits[4];
++      if (y != yabsys.LineCount || y >= yabsys.VBlankLineCount - 1)
++         continue;
++      if (Vdp2Regs->EXTEN & 0x200)
++      {
++         if (((Vdp2Regs->TVMD >> 6) & 3) == 3)
++            y = (y << 1) | !(Vdp2Regs->TVSTAT & 2);
++         Vdp2SendExternalLatch(x, y);
++      }
++      ScuSendPad();
++   }
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////////
