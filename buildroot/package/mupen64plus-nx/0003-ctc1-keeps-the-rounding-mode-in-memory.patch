@@ -1,0 +1,18 @@
+CTC1 keeps the rounding mode in memory too
+
+The recompiler left a new FCSR only in the host register that had the old one,
+when a compare just before had put it there. CVT.W and the other conversions
+call C code that reads FCSR from memory, so they went on rounding the old way:
+a game that asks for truncation got the nearest whole number instead.
+
+--- a/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
+@@ -5502,7 +5502,7 @@
+     if(copr==31)
+     {
+       if(fs>=0) emit_mov(sl,fs);
+-      else emit_storereg(FSREG,sl);
++      emit_storereg(FSREG,sl);
+       set_rounding_mode(sl,temp);
+     }
+   }
