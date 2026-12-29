@@ -1,0 +1,64 @@
+Wake a 32X CPU whose wait has ended unseen
+
+Poll detection stops a CPU that reads one address over and over, until another
+one writes it. With the recompiler a write can go unseen, and the CPU then
+sleeps for good: in one 32X game the master SH2 stood waiting for a word in
+SDRAM, the 68000 waited for the master, and the picture stood still while
+the player went on. Now what poll detection stopped starts again with each
+frame, and falls asleep again if it still has to wait.
+
+The part of upstream's 8d318a71 ("32x, don't carry poll detection state across
+frames or saves") that does it. Its changes to the save states are left out, so
+states stay the same.
+
+--- a/pico/32x/32x.c
++++ b/pico/32x/32x.c
+@@ -655,6 +655,9 @@
+ 
+ void PicoFrame32x(void)
+ {
++  // a wait whose end poll detection missed must not last beyond the frame
++  p32x_clear_poll_state();
++
+   if (PicoIn.AHW & PAHW_MCD)
+     pcd_prepare_frame();
+ 
+--- a/pico/32x/memory.c
++++ b/pico/32x/memory.c
+@@ -171,6 +171,26 @@
+     sh2->poll_addr = sh2->poll_cycles = sh2->poll_cnt = 0;
+ }
+ 
++// clear poll detection state, so the CPUs restart from a known point.
++// SH2_STATE_SLEEP is kept, a DMA wait can span a frame boundary.
++void p32x_clear_poll_state(void)
++{
++  int i;
++
++  if (Pico32x.emu_flags & (P32XF_68KCPOLL|P32XF_68KVPOLL)) {
++    // the 68k was stopped by poll detection, not by a STOP instruction
++    Pico32x.emu_flags &= ~(P32XF_68KCPOLL|P32XF_68KVPOLL);
++    SekSetStop(0);
++  }
++  memset(&m68k_poll, 0, sizeof(m68k_poll));
++  SekNotPolling = 0;
++
++  for (i = 0; i < 2; i++) {
++    sh2s[i].state &= ~(SH2_STATE_CPOLL|SH2_STATE_VPOLL|SH2_STATE_RPOLL);
++    sh2s[i].poll_addr = sh2s[i].poll_cycles = sh2s[i].poll_cnt = 0;
++  }
++}
++
+ static NOINLINE void sh2s_sync_on_read(SH2 *sh2, unsigned cycles)
+ {
+   if (sh2->poll_cnt != 0)
+--- a/pico/pico_int.h
++++ b/pico/pico_int.h
+@@ -1104,6 +1104,7 @@
+ void Pico32xMemStateLoaded(void);
+ void p32x_update_banks(void);
+ void p32x_m68k_poll_event(u32 a, u32 flags);
++void p32x_clear_poll_state(void);
+ u32 REGPARM(3) p32x_sh2_poll_memory8(u32 a, u32 d, SH2 *sh2);
+ u32 REGPARM(3) p32x_sh2_poll_memory16(u32 a, u32 d, SH2 *sh2);
+ u32 REGPARM(3) p32x_sh2_poll_memory32(u32 a, u32 d, SH2 *sh2);
