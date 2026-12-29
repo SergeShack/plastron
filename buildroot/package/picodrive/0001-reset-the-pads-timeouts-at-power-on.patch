@@ -1,0 +1,22 @@
+Reset the pads' timeouts at power on
+
+They are kept in 68000 cycles, in variables of their own, and the cycle count
+starts from nothing with each game. When the core stays loaded, the last game's
+timeouts lie ahead of the new one's cycles until it has run as long, and all
+that time port_read() turns the TL line over: A and B read as held on both pads
+with nothing pressed. A 32X game went from its menu into the game by itself.
+io_ports_reset() was there, for loading a state.
+
+--- a/pico/pico.c
++++ b/pico/pico.c
+@@ -80,6 +80,10 @@
+   // my MD1 VA6 console has this in IO
+   PicoMem.ioports[1] = PicoMem.ioports[2] = PicoMem.ioports[3] = 0xff;
+ 
++  // the pads' timeouts are in cycles, which start over: ones left by the last
++  // game would lie ahead, and the pads read as if buttons were pressed
++  io_ports_reset();
++
+   Pico.video.hint_irq = (PicoIn.AHW & PAHW_PICO ? 5 : 4);
+ 
+   if (PicoIn.AHW & PAHW_MCD)
