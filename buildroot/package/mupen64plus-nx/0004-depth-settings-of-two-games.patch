@@ -1,0 +1,21 @@
+Depth settings of two games
+
+The built-in settings are read after the options and win over them. They made
+one game copy its depth buffer back to memory after every frame, which waits
+for the GPU: half the speed was lost there. The copy only serves to hide a lens
+flare, so the game goes without it.
+
+Another game wants the N64's own depth compare, which is off here. Depth
+written by the shader does as well: hands no longer sink into what is
+behind them.
+
+--- a/custom/GLideN64/GLideN64.custom.ini.h
++++ b/custom/GLideN64/GLideN64.custom.ini.h
+@@ -11,2 +11,3 @@
+ "frameBufferEmulation\\N64DepthCompare=1\n"
++"generalEmulation\\enableFragmentDepthWrite=1\n"
+ "\n"
+@@ -81,2 +82,2 @@
+-"frameBufferEmulation\\copyDepthToRDRAM=1\n"
++"frameBufferEmulation\\copyDepthToRDRAM=0\n"
+ "frameBufferEmulation\\N64DepthCompare=0\n"
