@@ -60,7 +60,8 @@ Diatom's.
 - **ScummVM** v2026.4.0 (GPL-3.0-or-later, with parts and data files under
   licenses of their own), https://github.com/scummvm/scummvm, with
   libretro-deps at bab7d25 and libretro-common at 879c8d5 from
-  https://github.com/libretro: the ScummVM core on TortOS's card.
+  https://github.com/libretro: the ScummVM core, a file of the release by itself
+  that TortOS downloads onto the card.
 - **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
   through Panfrost.
 

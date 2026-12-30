@@ -5,7 +5,8 @@
 #
 # or, with a first argument of "release", makes the RG353VS's and RG ARC-D's
 # release in out/release (scripts/release.sh): the image without an SSH key or
-# server, its sources, and SHA256SUMS.
+# server, its sources, the ScummVM pack, and SHA256SUMS. All of them are
+# attached to the release.
 #
 # The flavors are scripts/build.sh's: tortos (the default), base, and for the
 # RG353VS and RG ARC-D rk3566 (the base system) and rk3566-tortos. TortOS and
@@ -57,8 +58,10 @@ env -i HOME="$HOME" USER="$(id -un)" TERM="${TERM:-dumb}" LANG=C.UTF-8 \
 if [ "$FLAVOR" = release ]; then
 	OUT=$PLASTRON_SRC/out/release
 	mkdir -p "$OUT"
-	cp "$WORK/release/TortikOS-v$1-rk3566"* "$OUT/"
-	(cd "$OUT" && sha256sum TortikOS-v"$1"-rk3566* > SHA256SUMS && cat SHA256SUMS)
+	# This build's pack by its name: an older one can lie beside it
+	PACK=$(basename "$WORK/release-output-rk3566/images/"TortikOS-scummvm-*.tar.xz)
+	cp "$WORK/release/TortikOS-v$1-rk3566"* "$WORK/release/$PACK" "$OUT/"
+	(cd "$OUT" && sha256sum TortikOS-v"$1"-rk3566* "$PACK" > SHA256SUMS && cat SHA256SUMS)
 	exit
 fi
 

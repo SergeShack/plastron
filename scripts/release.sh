@@ -144,4 +144,7 @@ mkdir -p "$RELEASE"
 rm -f "$RELEASE/$NAME.img.xz" "$RELEASE/$NAME-sources.tar"
 xz -T0 -9 -c "$OUTPUT/images/sdcard.img" > "$RELEASE/$NAME.img.xz"
 tar -C "$OUTPUT" -cf "$RELEASE/$NAME-sources.tar" legal-info
-ls -l "$RELEASE/$NAME.img.xz" "$RELEASE/$NAME-sources.tar"
+# And what the card downloads by itself (package/libretro-scummvm), which has to
+# be in the same release: TortOS looks for it there
+[ "$DEVICE" != rk3566 ] || cp "$OUTPUT/images/"TortikOS-scummvm-*.tar.xz "$RELEASE/"
+ls -l "$RELEASE/"

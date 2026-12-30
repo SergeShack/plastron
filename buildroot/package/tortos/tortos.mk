@@ -14,8 +14,9 @@ TORTOS_DEPENDENCIES += $(if $(BR2_PACKAGE_PVR_GE8300)$(BR2_cortex_a55),dbus)
 # The Saturn, PlayStation, Nintendo 64, Sega 32X and ScummVM cores, which only the RK3566 has
 TORTOS_DEPENDENCIES += $(if $(BR2_cortex_a55),yabanjin pcsx-rearmed mupen64plus-nx picodrive libretro-scummvm)
 TORTOS_CORES = $(if $(BR2_cortex_a55),$(YABANJIN_DIR)/yabause/src/libretro \
-	$(PCSX_REARMED_DIR) $(MUPEN64PLUS_NX_DIR) $(PICODRIVE_DIR) \
-	$(LIBRETRO_SCUMMVM_DIR)/card)
+	$(PCSX_REARMED_DIR) $(MUPEN64PLUS_NX_DIR) $(PICODRIVE_DIR))
+# ScummVM is downloaded when it is wanted, and the card only says which file
+TORTOS_PACKS = $(if $(BR2_cortex_a55),$(LIBRETRO_SCUMMVM_DIR)/pack)
 TORTOS_LICENSE = GPL-3.0+
 TORTOS_LICENSE_FILES = LICENSE THIRD-PARTY-LICENSES.md
 # Its source is public (github.com/ericreinsmidt/TortOS), so legal-info names
@@ -100,7 +101,7 @@ define TORTOS_INSTALL_TARGET_CMDS
 		MUSE_ELF=$(@D)/$(TORTOS_BUILD_DIR)/muse \
 		$(if $(filter rk3566,$(TORTOS_DEVICE)),BTPLAYER_ELF=$(@D)/$(TORTOS_BUILD_DIR)/btplayer) \
 		DIATOM_ELF=$(DIATOM_DIR)/build/$(TORTOS_DEVICE)/diatom \
-		CORES_DIR="$(TORTOS_CORES)" \
+		CORES_DIR="$(TORTOS_CORES)" PACKS_DIR="$(TORTOS_PACKS)" \
 		VENDOR_DIR=$(or $(PLASTRON_VENDOR),/tortos-vendor) \
 		sh $(@D)/mk/payload.sh
 endef
