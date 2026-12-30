@@ -77,7 +77,7 @@ LIBRETRO_SCUMMVM_POST_BUILD_HOOKS += LIBRETRO_SCUMMVM_COLLECT
 # so the last number goes up with any change here that the card should have, and
 # only then. crc32 is the check BusyBox's xz knows, and one thread makes the
 # same file on any computer.
-LIBRETRO_SCUMMVM_PACK_VERSION = $(patsubst v%,%,$(LIBRETRO_SCUMMVM_VERSION))-2
+LIBRETRO_SCUMMVM_PACK_VERSION = $(patsubst v%,%,$(LIBRETRO_SCUMMVM_VERSION))-3
 LIBRETRO_SCUMMVM_PACK_FILE = TortikOS-scummvm-$(LIBRETRO_SCUMMVM_PACK_VERSION).tar.xz
 define LIBRETRO_SCUMMVM_PACK
 	mkdir -p $(@D)/pack

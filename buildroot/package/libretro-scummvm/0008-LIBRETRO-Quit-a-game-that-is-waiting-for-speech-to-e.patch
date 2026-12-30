@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SergeShack <44861737+SergeShack@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 12:21:19 +0000
+Subject: [PATCH 8/9] LIBRETRO: Quit a game that is waiting for speech to end
+
+Nothing played the sound while the frontend quit, so it never ended.
+---
+ backends/platform/libretro/include/libretro-os.h      | 2 ++
+ backends/platform/libretro/src/libretro-core.cpp      | 9 +++++++++
+ backends/platform/libretro/src/libretro-os-base.cpp   | 2 +-
+ backends/platform/libretro/src/libretro-os-events.cpp | 8 ++++++--
+ 4 files changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/backends/platform/libretro/include/libretro-os.h b/backends/platform/libretro/include/libretro-os.h
+index 9a77346c..3983ad7a 100644
+--- a/backends/platform/libretro/include/libretro-os.h
++++ b/backends/platform/libretro/include/libretro-os.h
+@@ -65,6 +65,7 @@ private:
+ 	float _adjusted_cursor_speed;
+ 	float _inverse_acceleration_time;
+ 	uint32 _startTime;
++	bool _closing; // the game is being quit: its waits take no time
+ 	uint8 _cursorStatus;
+ 	Common::String s_systemDir;
+ 	Common::String s_saveDir;
+@@ -107,6 +108,7 @@ public:
+ 	void delayMillis(uint msecs) override;
+ 	Common::MutexInternal *createMutex(void) override;
+ 	void requestQuit(void);
++	void setClosing(bool on) { _closing = on; }
+ 	void skipTime(uint32 msecs) { _startTime += msecs; }
+ 	void resetQuit(void);
+ 	void setMousePosition(int x, int y);
+diff --git a/backends/platform/libretro/src/libretro-core.cpp b/backends/platform/libretro/src/libretro-core.cpp
+index 806a62bd..9c303aa6 100644
+--- a/backends/platform/libretro/src/libretro-core.cpp
++++ b/backends/platform/libretro/src/libretro-core.cpp
+@@ -787,10 +787,19 @@ static void exit_to_frontend(void) {
+ }
+ 
+ static void close_emu_thread(void) {
++	if (g_system)
++		LIBRETRO_G_SYSTEM->setClosing(true);
+ 	while (retro_emu_thread_started() && !retro_emu_thread_exited()) {
+ 		LIBRETRO_G_SYSTEM->requestQuit();
+ 		retro_switch_to_emu_thread();
++		/* Its sound runs on, unheard, and its waits take no time: a game may
++		 * play a scene to its end, or wait for what is being said, before it
++		 * looks whether it is to quit. Without the sound that never ends. */
++		if (audio_sample_buffer && !retro_emu_thread_exited())
++			((Audio::MixerImpl *)g_system->getMixer())->mixCallback((byte *) audio_sample_buffer, retro_setting_get_audio_samples_buffer_size() * 2 * sizeof(int16));
+ 	}
++	if (g_system)
++		LIBRETRO_G_SYSTEM->setClosing(false);
+ 	retro_deinit_emu_thread();
+ }
+ 
+diff --git a/backends/platform/libretro/src/libretro-os-base.cpp b/backends/platform/libretro/src/libretro-os-base.cpp
+index 7d86fa93..4b477faa 100644
+--- a/backends/platform/libretro/src/libretro-os-base.cpp
++++ b/backends/platform/libretro/src/libretro-os-base.cpp
+@@ -41,7 +41,7 @@
+ #include "backends/platform/libretro/include/libretro-graphics-opengl.h"
+ #endif
+ 
+-OSystem_libretro::OSystem_libretro() : _mouseX(0), _mouseY(0), _mouseXAcc(0.0), _mouseYAcc(0.0), _dpadXAcc(0.0), _dpadYAcc(0.0), _dpadXVel(0.0f), _dpadYVel(0.0f), _mixer(0), _startTime(0), _cursorStatus(0) {
++OSystem_libretro::OSystem_libretro() : _mouseX(0), _mouseY(0), _mouseXAcc(0.0), _mouseYAcc(0.0), _dpadXAcc(0.0), _dpadYAcc(0.0), _dpadXVel(0.0f), _dpadYVel(0.0f), _mixer(0), _startTime(0), _closing(false), _cursorStatus(0) {
+ 	_fsFactory = new FS_SYSTEM_FACTORY();
+ 
+ 	setLibretroDir(retro_get_system_dir(), s_systemDir);
+diff --git a/backends/platform/libretro/src/libretro-os-events.cpp b/backends/platform/libretro/src/libretro-os-events.cpp
+index 11cc9de9..bf4810c9 100644
+--- a/backends/platform/libretro/src/libretro-os-events.cpp
++++ b/backends/platform/libretro/src/libretro-os-events.cpp
+@@ -50,8 +50,12 @@ void OSystem_libretro::delayMillis(uint msecs) {
+ 	uint32 elapsed_time = 0;
+ 
+ 	while (elapsed_time < msecs) {
+-		if (!((LibretroTimerManager *)_timerManager)->checkThread(THREAD_SWITCH_DELAY))
+-			usleep(1000);
++		if (!((LibretroTimerManager *)_timerManager)->checkThread(THREAD_SWITCH_DELAY)) {
++			if (_closing)
++				_startTime--;
++			else
++				usleep(1000);
++		}
+ 		elapsed_time = getMillis() - start_time;
+ 	}
+ 
