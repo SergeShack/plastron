@@ -250,7 +250,7 @@ index 9896664..dd40a8b 100644
        case 0x01: // Maybe an INTBACK continue/break request
           if (SmpcInternalVars->intback)
 diff --git a/yabause/src/vdp2.c b/yabause/src/vdp2.c
-index 64545e7..df7de7c 100644
+index 64545e7..4c6e466 100644
 --- a/yabause/src/vdp2.c
 +++ b/yabause/src/vdp2.c
 @@ -548,6 +548,8 @@ static int vdp2_frame_start_deferred;
@@ -270,7 +270,7 @@ index 64545e7..df7de7c 100644
     ScuSendHBlankIN();
  
     if (yabsys.IsSSH2Running)
-@@ -1235,13 +1238,36 @@ void Vdp2VBlankOUT(void) {
+@@ -1235,13 +1238,39 @@ void Vdp2VBlankOUT(void) {
  #ifdef SH2_DYNAREC
     { void DynarecCacheTick(void); DynarecCacheTick(); }
  #endif
@@ -306,7 +306,10 @@ index 64545e7..df7de7c 100644
 +      {
 +         if (((Vdp2Regs->TVMD >> 6) & 3) == 3)
 +            y = (y << 1) | !(Vdp2Regs->TVSTAT & 2);
-+         Vdp2SendExternalLatch(x, y);
++         /* The gun answers late, and the games allow for that: without it
++            every shot is a tenth of the picture too far left. The dots are
++            Mednafen's, by the clock the width goes with. */
++         Vdp2SendExternalLatch(x + ((Vdp2Regs->TVMD & 1) ? 32 : 30), y);
 +      }
 +      ScuSendPad();
 +   }
